@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elecciones Estudiantiles 2025 - I.E. Ángel Custodio García Ramírez</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .party-card {
+            transition: all 0.3s ease;
+        }
+
+        .party-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .vote-btn {
+            transition: all 0.3s ease;
+        }
+
+        .vote-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .progress-bar {
+            transition: width 1s ease-in-out;
+        }
+
+        @keyframes pulse-slow {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .7;
+            }
+        }
+
+        .animate-pulse-slow {
+            animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+
+<body class="bg-gradient-to-br from-blue-50 via-white to-red-50">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center p-4">
+            <div class="flex items-center space-x-3">
+                <img src="imagen/insignia.jpg" alt="Insignia del Colegio" class="w-14 h-14">
+                <a href="index.html" class="text-lg sm:text-xl font-bold">
+                    <span class="text-yellow-500">I.E.</span> <span class="text-red-600">0271</span>
+                    <span class="text-blue-900">Pamashto</span> <span class="text-red-600">Lamas</span>
+                </a>
+            </div>
+            <a href="index.html"
+                class="bg-blue-900 text-white font-bold py-2 px-5 rounded-full hover:bg-blue-800 transition">
+                <i class="fas fa-home mr-2"></i>Volver al Inicio
+            </a>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero Section -->
+        <section class="bg-gradient-to-r from-blue-900 via-blue-800 to-red-700 text-white py-20">
+            <div class="container mx-auto px-6 text-center">
+                <div class="animate-pulse-slow inline-block mb-4">
+                    <i class="fas fa-vote-yea text-6xl"></i>
+                </div>
+                <h1 class="text-4xl md:text-6xl font-extrabold mb-4">
+                    Elecciones Estudiantiles 2025
+                </h1>
+                <p class="text-xl md:text-2xl mb-6">¡Tu voz importa! Conoce a los candidatos y expresa tu intención de voto</p>
+                <div class="bg-white/20 backdrop-blur-sm rounded-lg p-4 inline-block">
+                    <p class="text-lg font-semibold">🗳️ Votación abierta hasta el 05 de Diciembre</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Resultados en Tiempo Real -->
+        <section class="py-12 bg-white">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-10">
+                    <h2 class="text-3xl font-bold text-blue-900 mb-3">
+                        <i class="fas fa-chart-bar mr-2"></i>Intención de Voto en Tiempo Real
+                    </h2>
+                    <p class="text-gray-600">Total de votos: <span id="total-votes" class="font-bold text-2xl text-blue-800">0</span></p>
+                </div>
+
+                <div id="results-container" class="max-w-4xl mx-auto space-y-4">
+                    <!-- Los resultados se llenarán dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Candidatos y Propuestas -->
+        <section class="py-16 bg-gray-50">
+            <div class="container mx-auto px-6">
+                <h2 class="text-3xl font-bold text-blue-900 text-center mb-12">
+                    Conoce a los Candidatos
+                </h2>
+
+                <div id="parties-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- Los partidos se llenarán dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección de Votación -->
+        <section class="py-16 bg-gradient-to-r from-blue-100 to-red-100">
+            <div class="container mx-auto px-6">
+                <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-2xl p-8">
+                    <div class="text-center mb-8">
+                        <i class="fas fa-hand-point-up text-5xl text-blue-800 mb-4"></i>
+                        <h2 class="text-3xl font-bold text-blue-900 mb-3">¡Emite tu Intención de Voto!</h2>
+                        <p class="text-gray-600">Selecciona el partido de tu preferencia</p>
+                    </div>
+
+                    <form id="vote-form" class="space-y-6">
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-3">Selecciona tu candidato:</label>
+                            <div id="vote-options" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <!-- Las opciones se llenarán dinámicamente -->
+                            </div>
+                        </div>
+
+                        <div id="vote-message" class="hidden p-4 rounded-lg text-center font-semibold"></div>
+
+                        <button type="submit" id="submit-vote-btn"
+                            class="w-full bg-gradient-to-r from-blue-600 to-blue-800 text-white font-bold py-4 px-8 rounded-full text-xl hover:from-blue-700 hover:to-blue-900 transition transform hover:scale-105 shadow-lg">
+                            <i class="fas fa-check-circle mr-2"></i>Confirmar Voto
+                        </button>
+
+                        <p class="text-sm text-gray-500 text-center">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            Esta es la plataforma oficial para tu voto. Los resultados son Oficiales, desarrollada por Juan Caicedo
+                        </p>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Información Adicional -->
+        <section class="py-16 bg-white">
+            <div class="container mx-auto px-6">
+                <div class="max-w-4xl mx-auto">
+                    <h2 class="text-3xl font-bold text-blue-900 text-center mb-8">
+                        Información Importante
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-blue-50 p-6 rounded-lg text-center">
+                            <i class="fas fa-calendar-alt text-4xl text-blue-800 mb-3"></i>
+                            <h3 class="font-bold text-lg mb-2">Fecha de Elecciones</h3>
+                            <p class="text-gray-700">05 de Diciembre, 2025</p>
+                        </div>
+                        <div class="bg-red-50 p-6 rounded-lg text-center">
+                            <i class="fas fa-users text-4xl text-red-800 mb-3"></i>
+                            <h3 class="font-bold text-lg mb-2">Quiénes Votan</h3>
+                            <p class="text-gray-700">Todos los estudiantes del colegio</p>
+                        </div>
+                        <div class="bg-yellow-50 p-6 rounded-lg text-center">
+                            <i class="fas fa-trophy text-4xl text-yellow-600 mb-3"></i>
+                            <h3 class="font-bold text-lg mb-2">Periodo</h3>
+                            <p class="text-gray-700">Gestión 2026</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Identificación de PC y Descarga de Resultados -->
+        <section class="py-12 bg-gradient-to-r from-blue-900 to-red-700">
+            <div class="container mx-auto px-6">
+                <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl p-8">
+                    <h2 class="text-2xl font-bold text-blue-900 text-center mb-6">
+                        <i class="fas fa-desktop mr-2"></i>Identificación y Exportación de Datos
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                        <!-- Identificación de PC -->
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-3">
+                                <i class="fas fa-tag mr-2"></i>Nombre de esta PC:
+                            </label>
+                            <input type="text" 
+                                   id="pc-name" 
+                                   placeholder="Ej: PC 01" 
+                                   class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-600 text-lg font-semibold">
+                            <button onclick="savePCName()" 
+                                    class="mt-3 w-full bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-save mr-2"></i>Guardar Nombre
+                            </button>
+                        </div>
+
+                        <!-- Botones de Descarga -->
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-3">
+                                <i class="fas fa-download mr-2"></i>Descargar Resultados:
+                            </label>
+                            <div class="space-y-3">
+                                <button onclick="downloadPDF()" 
+                                        class="w-full bg-red-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-red-700 transition">
+                                    <i class="fas fa-file-pdf mr-2"></i>Descargar PDF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Información actual de la PC -->
+                    <div id="pc-info" class="mt-6 p-4 bg-blue-50 rounded-lg text-center hidden">
+                        <p class="text-lg">
+                            <span class="font-semibold text-blue-900">PC identificada como:</span> 
+                            <span id="current-pc-name" class="font-bold text-2xl text-blue-600"></span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-blue-900 text-white py-8">
+        <div class="container mx-auto px-6 text-center">
+            <p class="mb-4">Copyright © 2025 I.E. 0271 Pamashto - Lamas</p>
+            <a href="index.html" class="text-yellow-400 hover:text-yellow-300 font-semibold">
+                <i class="fas fa-home mr-2"></i>Volver a la Página Principal
+            </a>
+        </div>
+    </footer>
+<div id="unlock-modal" class="fixed inset-0 bg-gray-900 bg-opacity-95 z-[100] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-2xl border-4 border-blue-600 transform transition-all scale-100">
+            <div class="mb-6">
+                <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-green-100 mb-4">
+                    <i class="fas fa-check text-4xl text-green-600"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">¡Voto Registrado!</h2>
+                <p class="text-gray-600 text-lg font-medium">Gracias por tu participación.</p>
+            </div>
+            
+            <div class="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                <label class="block text-blue-900 font-bold mb-3 text-sm uppercase tracking-wide">
+                    <i class="fas fa-lock mr-2"></i>Desbloquear Urna
+                </label>
+                <input type="password" 
+                       id="unlock-code" 
+                       class="w-full text-center text-3xl tracking-[0.5em] font-bold px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-200 mb-4 transition-all bg-white text-gray-800 placeholder-gray-300" 
+                       placeholder="••••" 
+                       autocomplete="off"
+                       maxlength="10">
+                
+                <button id="unlock-btn" class="w-full bg-gradient-to-r from-blue-600 to-blue-800 text-white font-bold py-3 rounded-lg hover:from-blue-700 hover:to-blue-900 transition shadow-lg active:scale-95">
+                    Habilitar Siguiente Alumno
+                </button>
+                <p id="unlock-error" class="text-red-600 font-bold mt-3 text-sm hidden animate-pulse">
+                    <i class="fas fa-exclamation-circle mr-1"></i>Clave incorrecta
+                </p>
+            </div>
+        </div>
+    </div>
+    <script src="elecciones.js"></script>
+</body>
+
+</html>
