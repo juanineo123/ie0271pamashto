@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Electoral Escolar</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <!-- Todo es local: funciona sin internet (también desde una USB) -->
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body class="bg-slate-100 text-slate-800 antialiased">
+    <noscript>
+        <p class="p-6 text-center font-semibold">Este sistema necesita JavaScript activado.</p>
+    </noscript>
+
+    <!-- =============================================================== -->
+    <!-- VISTA: ASISTENTE DE INSTALACIÓN                                  -->
+    <!-- =============================================================== -->
+    <section id="vista-asistente" class="vista min-h-screen" hidden>
+        <header class="bg-white border-b border-slate-200">
+            <div class="max-w-6xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span class="h-10 w-10 rounded-xl bg-brand grid place-items-center text-lg"><i class="fas fa-check-to-slot"></i></span>
+                    <div>
+                        <p class="font-bold leading-tight text-slate-900">Sistema Electoral Escolar</p>
+                        <p id="as-modo" class="text-xs text-slate-500">Instalación</p>
+                    </div>
+                </div>
+                <button id="as-cancelar" type="button" class="btn btn-ghost" hidden><i class="fas fa-xmark"></i>Cancelar</button>
+            </div>
+        </header>
+
+        <!-- Bienvenida -->
+        <div id="as-bienvenida" class="max-w-5xl mx-auto px-5 py-10 sm:py-14">
+            <div class="text-center max-w-2xl mx-auto">
+                <p class="text-xs font-bold uppercase tracking-widest text-brand">Bienvenido</p>
+                <h1 class="mt-2 text-3xl sm:text-4xl font-extrabold text-slate-900">Organiza las elecciones de tu colegio</h1>
+                <p class="mt-4 text-slate-600">Configura el colegio, las listas y el comité electoral en unos minutos.
+                    Funciona sin internet y los datos se guardan solo en esta computadora.</p>
+            </div>
+
+            <div id="as-aviso" class="aviso mt-8 max-w-3xl mx-auto" hidden></div>
+
+            <div class="mt-10 grid gap-4 md:grid-cols-3">
+                <button id="as-nuevo" type="button" class="opcion-inicio card p-6 text-left">
+                    <span class="icono bg-brand"><i class="fas fa-school"></i></span>
+                    <span class="block mt-4 font-bold text-slate-900">Configurar un colegio nuevo</span>
+                    <span class="block mt-1 text-sm text-slate-600">Para la primera PC (la principal). Te guiaremos paso a paso.</span>
+                </button>
+                <button id="as-importar" type="button" class="opcion-inicio card p-6 text-left">
+                    <span class="icono bg-slate-700"><i class="fas fa-file-import"></i></span>
+                    <span class="block mt-4 font-bold text-slate-900">Unir esta PC a una elección</span>
+                    <span class="block mt-1 text-sm text-slate-600">Carga el archivo de configuración que exportó la PC principal.</span>
+                </button>
+                <button id="as-restaurar" type="button" class="opcion-inicio card p-6 text-left">
+                    <span class="icono bg-slate-500"><i class="fas fa-clock-rotate-left"></i></span>
+                    <span class="block mt-4 font-bold text-slate-900">Restaurar un respaldo</span>
+                    <span class="block mt-1 text-sm text-slate-600">Recupera una mesa completa (votos e historial) desde un respaldo.</span>
+                </button>
+            </div>
+            <input id="as-importar-archivo" type="file" accept=".json,application/json" hidden>
+            <input id="as-restaurar-archivo" type="file" accept=".json,application/json" hidden>
+
+            <div class="mt-12 card p-6">
+                <p class="font-bold text-slate-900"><i class="fas fa-route mr-2 text-brand"></i>¿Cómo funciona con varias mesas?</p>
+                <ol class="mt-4 grid gap-4 sm:grid-cols-3 text-sm text-slate-600">
+                    <li class="flex gap-3"><span class="paso-num">1</span><span>Configura la elección en la PC principal y <strong>exporta la configuración</strong> a una USB.</span></li>
+                    <li class="flex gap-3"><span class="paso-num">2</span><span>En cada PC de votación elige <strong>«Unir esta PC»</strong> y ponle un nombre de mesa.</span></li>
+                    <li class="flex gap-3"><span class="paso-num">3</span><span>Al cerrar, cada mesa exporta su acta y la PC principal <strong>consolida el acta general</strong>.</span></li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- Pasos -->
+        <div id="as-pasos" class="max-w-6xl mx-auto px-5 py-8" hidden>
+            <ol id="as-stepper" class="stepper" aria-label="Pasos de la instalación"></ol>
+
+            <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr),340px] items-start">
+                <form id="as-form" class="card p-6 sm:p-8" novalidate>
+                    <!-- Paso 1: Colegio -->
+                    <div class="as-paso" data-paso="1">
+                        <h2 class="paso-titulo">Datos del colegio</h2>
+                        <p class="paso-desc">Aparecen en la cédula, en el panel y en las actas.</p>
+                        <div class="mt-6 grid gap-6 sm:grid-cols-[auto,1fr]">
+                            <div class="flex sm:flex-col items-center gap-3">
+                                <img id="as-insignia-preview" alt="Insignia del colegio" class="h-28 w-28 rounded-xl object-contain border border-slate-200 bg-white">
+                                <div class="flex sm:flex-col gap-2">
+                                    <label class="btn btn-secondary btn-sm cursor-pointer"><i class="fas fa-upload"></i>Subir insignia
+                                        <input id="as-insignia-archivo" type="file" accept="image/*" class="sr-only">
+                                    </label>
+                                    <button id="as-insignia-quitar" type="button" class="btn btn-ghost btn-sm">Quitar</button>
+                                </div>
+                            </div>
+                            <div class="space-y-5">
+                                <div>
+                                    <label class="label" for="as-colegio">Nombre del colegio *</label>
+                                    <input id="as-colegio" class="input" maxlength="80" placeholder="Ej.: I.E. N.° 123 San Martín de Porres" autocomplete="off">
+                                </div>
+                                <div>
+                                    <span class="label">Color institucional</span>
+                                    <div class="flex flex-wrap items-center gap-2" id="as-colores"></div>
+                                    <p class="hint">Se usa en el encabezado, los botones y las actas.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paso 2: Elección -->
+                    <div class="as-paso" data-paso="2" hidden>
+                        <h2 class="paso-titulo">Datos de la elección</h2>
+                        <p class="paso-desc">Cómo se llama la elección y cuándo se realiza.</p>
+                        <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                            <div class="sm:col-span-2">
+                                <label class="label" for="as-titulo">Título de la elección *</label>
+                                <input id="as-titulo" class="input" maxlength="70" placeholder="Ej.: Elecciones del Municipio Escolar 2026" autocomplete="off">
+                            </div>
+                            <div>
+                                <label class="label" for="as-fecha">Fecha</label>
+                                <input id="as-fecha" type="date" class="input">
+                            </div>
+                            <div>
+                                <label class="label" for="as-periodo">Periodo</label>
+                                <input id="as-periodo" class="input" maxlength="40" placeholder="Ej.: Gestión 2027" autocomplete="off">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="label" for="as-web">Sitio web del colegio (opcional)</label>
+                                <input id="as-web" class="input" maxlength="200" placeholder="https://... o ../index.html" autocomplete="off">
+                                <p class="hint">Se muestra solo al comité, nunca en la urna. Vacío: no se muestra.</p>
+                            </div>
+                            <label class="sm:col-span-2 flex items-start gap-3 rounded-xl border border-slate-200 p-4 cursor-pointer">
+                                <input id="as-onpe" type="checkbox" class="mt-1 h-4 w-4">
+                                <span>
+                                    <span class="block text-sm font-semibold text-slate-800">La ONPE brinda asistencia técnica a esta elección</span>
+                                    <span class="block text-xs text-slate-500 mt-1">Agrega al acta el logo de la ONPE con la leyenda «Con asistencia técnica de la ONPE».
+                                        Márcalo <strong>solo si es cierto</strong>: el acta es un documento oficial.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Paso 3: Listas -->
+                    <div class="as-paso" data-paso="3" hidden>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 class="paso-titulo">Listas participantes</h2>
+                                <p class="paso-desc">El voto en blanco y el voto viciado se agregan solos.</p>
+                            </div>
+                            <span id="as-listas-cuenta" class="chip"></span>
+                        </div>
+                        <div id="as-listas-bloqueo" class="aviso aviso-info mt-4" hidden></div>
+                        <div id="as-listas" class="mt-6 space-y-4"></div>
+                        <button id="as-agregar-lista" type="button" class="mt-4 w-full btn btn-dashed"><i class="fas fa-plus"></i>Agregar lista</button>
+                    </div>
+
+                    <!-- Paso 4: Comité -->
+                    <div class="as-paso" data-paso="4" hidden>
+                        <h2 class="paso-titulo">Comité electoral</h2>
+                        <p class="paso-desc">Sus nombres van debajo de las firmas de las actas.</p>
+                        <div class="mt-6 space-y-5 max-w-lg">
+                            <div>
+                                <label class="label" for="as-presidente">Presidente(a) *</label>
+                                <input id="as-presidente" class="input" maxlength="60" placeholder="Nombres y apellidos" autocomplete="off">
+                            </div>
+                            <div>
+                                <label class="label" for="as-secretario">Secretario(a) *</label>
+                                <input id="as-secretario" class="input" maxlength="60" placeholder="Nombres y apellidos" autocomplete="off">
+                            </div>
+                            <div>
+                                <label class="label" for="as-vocal">Vocal *</label>
+                                <input id="as-vocal" class="input" maxlength="60" placeholder="Nombres y apellidos" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paso 5: Seguridad -->
+                    <div class="as-paso" data-paso="5" hidden>
+                        <h2 class="paso-titulo">Seguridad</h2>
+                        <p class="paso-desc">Dos claves distintas: una para el comité y otra para el miembro de mesa.</p>
+                        <p id="as-seguridad-mantener" class="aviso aviso-info mt-4" hidden>Ya hay un PIN y una clave de mesa. Déjalos vacíos para mantenerlos.</p>
+                        <div class="mt-6 grid gap-6 md:grid-cols-2">
+                            <fieldset class="rounded-xl border border-slate-200 p-5">
+                                <legend class="px-2 text-sm font-bold text-slate-900"><i class="fas fa-user-shield mr-1 text-brand"></i>PIN del comité</legend>
+                                <p class="text-xs text-slate-500 mb-4">Abre el panel: resultados, cierre de mesa, actas y configuración. De 4 a 8 números.</p>
+                                <label class="label" for="as-pin">PIN</label>
+                                <input id="as-pin" type="password" inputmode="numeric" maxlength="8" class="input tracking-widest" autocomplete="new-password">
+                                <label class="label mt-3" for="as-pin2">Repite el PIN</label>
+                                <input id="as-pin2" type="password" inputmode="numeric" maxlength="8" class="input tracking-widest" autocomplete="new-password">
+                            </fieldset>
+                            <fieldset class="rounded-xl border border-slate-200 p-5">
+                                <legend class="px-2 text-sm font-bold text-slate-900"><i class="fas fa-key mr-1 text-brand"></i>Clave de mesa</legend>
+                                <p class="text-xs text-slate-500 mb-4">El miembro de mesa la escribe después de cada voto para habilitar al siguiente alumno. De 3 a 10 caracteres.</p>
+                                <label class="label" for="as-clave">Clave</label>
+                                <input id="as-clave" type="password" maxlength="10" class="input tracking-widest" autocomplete="new-password">
+                                <label class="label mt-3" for="as-clave2">Repite la clave</label>
+                                <input id="as-clave2" type="password" maxlength="10" class="input tracking-widest" autocomplete="new-password">
+                            </fieldset>
+                        </div>
+                        <p class="hint mt-4"><i class="fas fa-circle-info mr-1"></i>Las claves se guardan cifradas. Evitan que un alumno entre al panel o vote dos veces,
+                            pero no reemplazan la vigilancia del comité: alguien con conocimientos técnicos podría alterar los datos del navegador.</p>
+                    </div>
+
+                    <!-- Paso 6: Esta PC -->
+                    <div class="as-paso" data-paso="6" hidden>
+                        <h2 class="paso-titulo">Esta computadora</h2>
+                        <p class="paso-desc">Cada PC es una mesa de votación con su propio conteo y su propia acta.</p>
+                        <div class="mt-6 max-w-lg">
+                            <label class="label" for="as-mesa">Nombre de la mesa *</label>
+                            <input id="as-mesa" class="input text-lg font-semibold" maxlength="40" placeholder="Ej.: Mesa 01 · Aula 3.° B" autocomplete="off">
+                            <p class="hint">Identifica a esta PC en su acta y al consolidar los resultados. Debe ser distinto en cada PC.</p>
+                        </div>
+                    </div>
+
+                    <!-- Paso 7: Resumen -->
+                    <div class="as-paso" data-paso="7" hidden>
+                        <h2 class="paso-titulo">Revisa y confirma</h2>
+                        <p class="paso-desc">Puedes volver a cualquier paso para corregir.</p>
+                        <dl id="as-resumen" class="mt-6 resumen"></dl>
+                    </div>
+
+                    <p id="as-error" class="error-msg mt-5" role="alert"></p>
+
+                    <div class="mt-6 pt-6 border-t border-slate-200 flex items-center justify-between gap-3">
+                        <button id="as-atras" type="button" class="btn btn-secondary"><i class="fas fa-arrow-left"></i>Atrás</button>
+                        <button id="as-siguiente" type="submit" class="btn btn-primary">Continuar<i class="fas fa-arrow-right"></i></button>
+                    </div>
+                </form>
+
+                <aside class="hidden lg:block sticky top-6">
+                    <p class="text-xs font-bold uppercase tracking-widest text-slate-500 mb-3">Vista previa de la cédula</p>
+                    <div id="as-preview" class="card overflow-hidden"></div>
+                </aside>
+            </div>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- VISTA: ACCESO DEL COMITÉ                                         -->
+    <!-- =============================================================== -->
+    <section id="vista-acceso" class="vista min-h-screen" hidden>
+        <div class="min-h-screen flex flex-col items-center justify-center p-5">
+            <div class="card w-full max-w-sm overflow-hidden">
+                <div class="h-2 bg-brand"></div>
+                <div class="p-8 text-center">
+                    <img id="ac-insignia" alt="Insignia del colegio" class="h-20 w-20 mx-auto object-contain">
+                    <h1 id="ac-colegio" class="mt-4 text-lg font-bold text-slate-900"></h1>
+                    <p id="ac-titulo" class="text-sm text-slate-500"></p>
+                    <p id="ac-mesa" class="mt-4 inline-flex items-center gap-2 chip"></p>
+                    <form id="ac-form" class="mt-6 text-left" novalidate>
+                        <label class="label" for="ac-pin">PIN del comité electoral</label>
+                        <input id="ac-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"
+                               class="input text-center text-2xl tracking-[.5em] font-bold">
+                        <p id="ac-error" class="error-msg mt-2" role="alert"></p>
+                        <button type="submit" class="btn btn-primary w-full mt-4"><i class="fas fa-right-to-bracket"></i>Ingresar al panel</button>
+                    </form>
+                    <button id="ac-urna" type="button" class="btn btn-secondary w-full mt-3" hidden><i class="fas fa-box-archive"></i>Volver a la urna</button>
+                </div>
+            </div>
+            <a id="ac-web" class="mt-5 text-sm font-semibold text-slate-500 hover:text-slate-800" hidden><i class="fas fa-house mr-1"></i>Ir al sitio del colegio</a>
+            <p class="mt-6 text-xs text-slate-400">Sistema Electoral Escolar · Desarrollado por Juan Caicedo</p>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- VISTA: PANEL DEL COMITÉ                                          -->
+    <!-- =============================================================== -->
+    <section id="vista-panel" class="vista min-h-screen" hidden>
+        <header class="bg-brand">
+            <div class="max-w-6xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img id="pa-insignia" alt="" class="h-12 w-12 rounded-xl bg-white object-contain p-1 flex-shrink-0">
+                    <div class="min-w-0">
+                        <p id="pa-colegio" class="font-bold leading-tight truncate"></p>
+                        <p id="pa-titulo" class="text-sm opacity-80 truncate"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="pa-mesa" class="chip chip-claro"></span>
+                    <button id="pa-salir" type="button" class="btn btn-sm btn-claro"><i class="fas fa-lock"></i>Salir</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-6xl mx-auto px-5 py-8 space-y-6">
+            <div id="pa-avisos" class="space-y-3"></div>
+
+            <!-- Estado de la mesa -->
+            <section class="card p-6">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-widest text-slate-500">Estado de la mesa</p>
+                        <p id="pa-estado" class="mt-2 estado"></p>
+                        <p id="pa-estado-desc" class="mt-2 text-sm text-slate-600 max-w-xl"></p>
+                    </div>
+                    <div id="pa-acciones" class="flex flex-wrap gap-2"></div>
+                </div>
+                <dl class="mt-6 grid gap-4 grid-cols-2 md:grid-cols-4">
+                    <div class="kpi"><dt>Votos emitidos</dt><dd id="pa-votos">0</dd></div>
+                    <div class="kpi"><dt>Apertura</dt><dd id="pa-apertura" class="kpi-fecha">—</dd></div>
+                    <div class="kpi"><dt>Cierre</dt><dd id="pa-cierre" class="kpi-fecha">—</dd></div>
+                    <div class="kpi"><dt>Último voto</dt><dd id="pa-ultimo" class="kpi-fecha">—</dd></div>
+                </dl>
+            </section>
+
+            <div class="grid gap-6 lg:grid-cols-2">
+                <!-- Resultados -->
+                <section class="card p-6">
+                    <h2 class="card-titulo"><i class="fas fa-chart-simple"></i>Resultados de esta mesa</h2>
+                    <div id="pa-resultados" class="mt-5"></div>
+                </section>
+
+                <!-- Configuración -->
+                <section class="card p-6">
+                    <h2 class="card-titulo"><i class="fas fa-sliders"></i>Configuración</h2>
+                    <dl id="pa-config" class="mt-5 resumen resumen-compacto"></dl>
+                    <div class="mt-5 flex flex-wrap gap-2">
+                        <button id="pa-editar" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-pen-to-square"></i>Editar configuración</button>
+                        <button id="pa-exportar-config" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-file-export"></i>Exportar para otras PCs</button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Consolidación -->
+            <section class="card p-6">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 class="card-titulo"><i class="fas fa-layer-group"></i>Consolidar mesas</h2>
+                        <p class="mt-1 text-sm text-slate-600">Suma las actas de todas las mesas para obtener el acta general. Solo se suman las actas verificadas.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="pa-agregar-actas" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-file-circle-plus"></i>Agregar actas</button>
+                        <button id="pa-acta-general" type="button" class="btn btn-primary btn-sm"><i class="fas fa-file-pdf"></i>Acta general (PDF)</button>
+                    </div>
+                    <input id="pa-actas-archivo" type="file" accept=".json,application/json" multiple hidden>
+                </div>
+                <div id="pa-consolidado" class="mt-5"></div>
+            </section>
+
+            <div class="grid gap-6 lg:grid-cols-2">
+                <!-- Historial -->
+                <section class="card p-6">
+                    <h2 class="card-titulo"><i class="fas fa-clock-rotate-left"></i>Historial de esta PC</h2>
+                    <div class="mt-4 flex flex-wrap items-end gap-3">
+                        <label class="flex-1 min-w-[12rem]">
+                            <span class="label">Día</span>
+                            <select id="pa-dia" class="input"></select>
+                        </label>
+                        <button id="pa-imprimir-historial" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-print"></i>Imprimir</button>
+                    </div>
+                    <div id="pa-historial" class="mt-4 space-y-3"></div>
+                </section>
+
+                <!-- Respaldo -->
+                <section class="card p-6">
+                    <h2 class="card-titulo"><i class="fas fa-shield-halved"></i>Respaldo y mantenimiento</h2>
+                    <p class="mt-1 text-sm text-slate-600">Los datos viven en este navegador. Si alguien borra su historial, se pierden: descarga respaldos a una USB.</p>
+                    <p id="pa-ultimo-respaldo" class="mt-2 text-xs text-slate-500"></p>
+                    <div class="mt-5 grid gap-2 sm:grid-cols-2">
+                        <button id="pa-respaldo" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-download"></i>Descargar respaldo</button>
+                        <button id="pa-restaurar" type="button" class="btn btn-secondary btn-sm"><i class="fas fa-upload"></i>Restaurar respaldo</button>
+                        <button id="pa-restablecer" type="button" class="btn btn-ghost-danger btn-sm sm:col-span-2"><i class="fas fa-trash-can"></i>Restablecer el sistema en esta PC</button>
+                    </div>
+                    <input id="pa-restaurar-archivo" type="file" accept=".json,application/json" hidden>
+                </section>
+            </div>
+        </main>
+
+        <footer class="pb-8 text-center text-xs text-slate-400">
+            <a id="pa-web" class="font-semibold hover:text-slate-700" hidden><i class="fas fa-house mr-1"></i>Sitio del colegio</a>
+            <p class="mt-2">Sistema Electoral Escolar · Desarrollado por Juan Caicedo</p>
+        </footer>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- VISTA: URNA (lo único que ve el alumno)                           -->
+    <!-- =============================================================== -->
+    <section id="vista-urna" class="vista min-h-screen" hidden>
+        <div class="min-h-screen flex flex-col">
+            <header class="bg-brand">
+                <div class="max-w-6xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img id="ur-insignia" alt="" class="h-14 w-14 rounded-xl bg-white object-contain p-1 flex-shrink-0">
+                        <div class="min-w-0">
+                            <p id="ur-colegio" class="text-sm opacity-90 truncate"></p>
+                            <h1 id="ur-titulo" class="text-xl sm:text-2xl font-extrabold leading-tight"></h1>
+                        </div>
+                    </div>
+                    <span id="ur-mesa" class="chip chip-claro hidden sm:inline-flex"></span>
+                </div>
+                <nav class="max-w-6xl mx-auto px-5 flex gap-1" role="tablist">
+                    <button id="ur-tab-votar" type="button" role="tab" class="tab is-active" aria-selected="true"><i class="fas fa-check-to-slot"></i>Votar</button>
+                    <button id="ur-tab-candidatos" type="button" role="tab" class="tab" aria-selected="false"><i class="fas fa-users"></i><span class="sm:hidden">Candidatos</span><span class="hidden sm:inline">Conoce a los candidatos</span></button>
+                </nav>
+            </header>
+
+            <main class="flex-1 w-full max-w-6xl mx-auto px-5 py-8">
+                <div id="ur-panel-votar">
+                    <div class="text-center">
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Marca tu opción</h2>
+                        <p class="mt-2 text-slate-600">Toca la opción de tu preferencia y pulsa <strong>«Confirmar voto»</strong>. Tu voto es secreto.</p>
+                    </div>
+                    <div id="ur-opciones" class="mt-8 grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4" role="radiogroup" aria-label="Opciones de voto"></div>
+                    <div class="sticky bottom-0 mt-8 py-4 bg-slate-100/95 flex justify-center">
+                        <button id="ur-confirmar" type="button" class="btn btn-primary btn-lg w-full max-w-md" disabled>
+                            <i class="fas fa-check-circle"></i>Confirmar voto
+                        </button>
+                    </div>
+                </div>
+                <div id="ur-panel-candidatos" hidden>
+                    <div id="ur-tarjetas" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3"></div>
+                </div>
+            </main>
+
+            <footer class="py-3 text-center">
+                <button id="ur-comite" type="button" class="text-xs text-slate-400 hover:text-slate-600"><i class="fas fa-lock mr-1"></i>Acceso del comité</button>
+            </footer>
+        </div>
+
+        <!-- Mesa no abierta -->
+        <div id="ur-cerrada" class="fixed inset-0 z-40 bg-slate-100 grid place-items-center p-5" hidden>
+            <div class="card max-w-md w-full p-8 text-center">
+                <span class="mx-auto h-16 w-16 rounded-full bg-slate-200 grid place-items-center text-2xl text-slate-600"><i class="fas fa-door-closed"></i></span>
+                <h2 id="ur-cerrada-titulo" class="mt-4 text-2xl font-bold text-slate-900">La mesa no está abierta</h2>
+                <p id="ur-cerrada-texto" class="mt-2 text-slate-600">Espera a que el comité electoral abra la mesa.</p>
+                <button type="button" class="ur-comite-btn btn btn-secondary mt-6"><i class="fas fa-lock"></i>Acceso del comité</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- CAPAS                                                            -->
+    <!-- =============================================================== -->
+
+    <!-- Confirmar el voto -->
+    <div id="capa-voto" class="capa z-50" role="dialog" aria-modal="true" aria-labelledby="cv-titulo" aria-hidden="true">
+        <div class="capa-panel max-w-md text-center">
+            <h2 id="cv-titulo" class="text-xl font-bold text-slate-900">¿Confirmas tu voto?</h2>
+            <div id="cv-opcion" class="mt-5"></div>
+            <p class="mt-4 text-sm text-slate-500">Después de confirmar no podrás cambiarlo.</p>
+            <div class="mt-6 grid grid-cols-2 gap-3">
+                <button id="cv-cambiar" type="button" class="btn btn-secondary">Cambiar</button>
+                <button id="cv-confirmar" type="button" class="btn btn-primary"><i class="fas fa-check"></i>Sí, votar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bloqueo después de cada voto (se mantiene aunque se recargue la página) -->
+    <div id="capa-bloqueo" class="capa capa-solida z-[60]" role="dialog" aria-modal="true" aria-labelledby="cb-titulo" aria-hidden="true">
+        <div class="capa-panel max-w-md text-center">
+            <span class="mx-auto h-20 w-20 rounded-full bg-green-100 grid place-items-center text-4xl text-green-600"><i class="fas fa-check"></i></span>
+            <h2 id="cb-titulo" class="mt-4 text-3xl font-bold text-slate-900">¡Voto registrado!</h2>
+            <p class="mt-2 text-slate-600">Gracias por participar. Avisa al miembro de mesa.</p>
+            <form id="cb-form" class="mt-6 rounded-xl bg-slate-50 border border-slate-200 p-5" novalidate>
+                <label for="cb-clave" class="block text-xs font-bold uppercase tracking-widest text-slate-600"><i class="fas fa-key mr-1"></i>Clave de mesa</label>
+                <input id="cb-clave" type="password" maxlength="10" autocomplete="off"
+                       class="input mt-3 text-center text-2xl tracking-[.4em] font-bold">
+                <p id="cb-error" class="error-msg mt-2" role="alert"></p>
+                <button type="submit" class="btn btn-primary w-full mt-3">Habilitar al siguiente votante</button>
+            </form>
+            <button type="button" class="ur-comite-btn mt-5 text-xs text-slate-400 hover:text-slate-600"><i class="fas fa-lock mr-1"></i>Acceso del comité</button>
+        </div>
+    </div>
+
+    <!-- PIN del comité (desde la urna) -->
+    <div id="capa-pin" class="capa z-[70]" role="dialog" aria-modal="true" aria-labelledby="cp-titulo" aria-hidden="true">
+        <form id="cp-form" class="capa-panel max-w-sm" novalidate>
+            <h2 id="cp-titulo" class="text-lg font-bold text-slate-900"><i class="fas fa-user-shield mr-2 text-brand"></i>Acceso del comité</h2>
+            <label class="label mt-5" for="cp-pin">PIN</label>
+            <input id="cp-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" class="input text-center text-2xl tracking-[.5em] font-bold">
+            <p id="cp-error" class="error-msg mt-2" role="alert"></p>
+            <div class="mt-5 grid grid-cols-2 gap-3">
+                <button id="cp-cancelar" type="button" class="btn btn-secondary">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Ingresar</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Confirmación (algunas acciones piden escribir una palabra) -->
+    <div id="capa-confirmar" class="capa z-[80]" role="dialog" aria-modal="true" aria-labelledby="cc-titulo" aria-hidden="true">
+        <form id="cc-form" class="capa-panel max-w-md" novalidate>
+            <div class="flex items-start gap-4">
+                <span id="cc-icono" class="flex-shrink-0 h-12 w-12 rounded-full grid place-items-center text-xl"></span>
+                <div>
+                    <h2 id="cc-titulo" class="text-lg font-bold text-slate-900"></h2>
+                    <p id="cc-texto" class="mt-1 text-sm text-slate-600"></p>
+                </div>
+            </div>
+            <div id="cc-palabra-box" class="mt-5">
+                <label for="cc-palabra" class="label">Para confirmar, escribe <span id="cc-palabra-txt" class="font-mono font-bold text-red-700"></span></label>
+                <input id="cc-palabra" class="input font-mono font-bold tracking-widest uppercase text-center" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="mt-6 grid grid-cols-2 gap-3">
+                <button id="cc-cancelar" type="button" class="btn btn-secondary">Cancelar</button>
+                <button id="cc-aceptar" type="submit" class="btn btn-primary"></button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Aviso breve -->
+    <div id="toast" class="capa-toast z-[90]" role="status" aria-live="polite">
+        <div class="flex items-center gap-3 bg-slate-900 text-white rounded-xl shadow-2xl px-5 py-4">
+            <i id="toast-icono" class="fas fa-circle-check text-green-400 text-xl"></i>
+            <p id="toast-texto" class="text-sm font-medium"></p>
+        </div>
+    </div>
+
+    <script src="vendor/jspdf.umd.min.js"></script>
+    <script src="js/onpe-logo.js"></script>
+    <script src="js/nucleo.js"></script>
+    <script src="js/acta.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/asistente.js"></script>
+    <script src="js/urna.js"></script>
+    <script src="js/panel.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
