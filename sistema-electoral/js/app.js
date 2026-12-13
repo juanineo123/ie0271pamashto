@@ -179,6 +179,19 @@
             SE.ui.toast('No se pudieron leer los datos de la versión anterior.', 'warn');
         }
         ruta();
+        quitarArranque();
+    }
+
+    // La pantalla de carga se desvanece en cuanto el sistema está listo (regla de oro: nada aparece de golpe)
+    function quitarArranque() {
+        const a = $('arranque');
+        if (!a) return;
+        requestAnimationFrame(() => {
+            a.classList.add('saliendo');
+            setTimeout(() => a.remove(), 400);
+        });
+        // Con el sistema ya visible, el generador de PDF se trae en segundo plano: el acta saldrá al instante
+        setTimeout(() => { if (SE.acta && SE.acta.cargarJsPDF) SE.acta.cargarJsPDF().catch(() => {}); }, 2500);
     }
 
     SE.app = { ruta, intentarPin, cerrarSesion, irAUrna, salirPantallaCompleta, alTerminarAsistente, enlaceVolver };

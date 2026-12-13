@@ -48,10 +48,27 @@
         color: U.hexColor(o.color, '#64748b'), esLista: o.esLista !== false
     }));
 
+    // ---- El generador de PDF se carga recién cuando hace falta (así el sistema abre rápido) ----
+    let promesaJsPDF = null;
+    function cargarJsPDF() {
+        if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+        if (!promesaJsPDF) {
+            promesaJsPDF = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'vendor/jspdf.umd.min.js';
+                s.onload = () => resolve();
+                s.onerror = () => { promesaJsPDF = null; s.remove(); reject(new Error('No se pudo cargar el generador de PDF (vendor/jspdf.umd.min.js).')); };
+                document.head.appendChild(s);
+            });
+        }
+        return promesaJsPDF;
+    }
+
     // ====================================================================
     // CONSTRUCTOR DE DOCUMENTOS
     // ====================================================================
     async function documento(config, meta, dibujar) {
+        await cargarJsPDF();
         if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('No se encontró el generador de PDF (vendor/jspdf.umd.min.js).');
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -635,5 +652,5 @@
         });
     }
 
-    SE.acta = { actaMesa, actaGeneral, historialDia, cargarImagen };
+    SE.acta = { actaMesa, actaGeneral, historialDia, cargarImagen, cargarJsPDF };
 })();

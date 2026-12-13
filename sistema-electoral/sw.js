@@ -2,7 +2,7 @@
 // Solo actúa cuando el sistema se abre desde la web (https o localhost); desde una USB no hace falta.
 // Estrategia: con internet trae siempre lo último; sin internet (o red muy lenta) usa la copia guardada.
 // ⚠️ Cambia VERSION cada vez que publiques cambios del sistema: así todas las PCs reciben lo nuevo.
-const VERSION = 'se-2026-12-13f';
+const VERSION = 'se-2026-12-13h';
 const CACHE = `sistema-electoral-${VERSION}`;
 
 const ARCHIVOS = [
@@ -30,12 +30,14 @@ const ARCHIVOS = [
     'vendor/fontawesome/webfonts/fa-brands-400.woff2',
     'vendor/jakarta/plus-jakarta-sans-latin-wght-normal.woff2'
 ];
+// Logo de El Profe Caicedo para la pantalla de carga (solo existe dentro de la plataforma; fuera se ignora)
+const LOGO_PLATAFORMA = new URL('../img/logo-badge.jpg', self.location.href).pathname;
 
 self.addEventListener('install', event => {
     self.skipWaiting();
     event.waitUntil(caches.open(CACHE).then(cache =>
         // Uno por uno: si falta un archivo, los demás igual se guardan
-        Promise.all(ARCHIVOS.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => null)))
+        Promise.all(ARCHIVOS.concat(LOGO_PLATAFORMA).map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => null)))
     ));
 });
 
@@ -55,7 +57,7 @@ self.addEventListener('fetch', event => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
     const base = new URL('./', self.location.href).pathname;
-    if (!url.pathname.startsWith(base)) return;
+    if (!url.pathname.startsWith(base) && url.pathname !== LOGO_PLATAFORMA) return;
 
     // La página: cualquier visita a la carpeta se responde con index.html guardado
     const clave = req.mode === 'navigate' ? new URL('index.html', self.location.href).href : req;
