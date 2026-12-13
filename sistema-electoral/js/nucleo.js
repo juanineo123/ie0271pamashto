@@ -214,12 +214,15 @@
     // ====================================================================
     // MODELO DE LA ELECCIÓN
     // ====================================================================
-    const KEYS = { config: 'se2_config', mesa: 'se2_mesa', historial: 'se2_historial', borrador: 'se2_borrador', consolidado: 'se2_consolidado', danado: 'se2_datos_danados' };
+    const KEYS = {
+        config: 'se2_config', mesa: 'se2_mesa', historial: 'se2_historial', borrador: 'se2_borrador', consolidado: 'se2_consolidado',
+        danado: 'se2_datos_danados', ultimoRespaldo: 'se2_ultimo_respaldo', intentos: 'se2_intentos'
+    };
     const LEGACY_KEYS = ['config_eleccion', 'config_sistema', 'elecciones_votos', 'elecciones_historial', 'pc_name', 'ha_votado'];
     const TIPOS = { config: 'config-sistema-electoral', acta: 'acta-mesa-sistema-electoral', respaldo: 'respaldo-sistema-electoral' };
     const MAX_LISTAS = 8;
     const PALETA = ['#2563eb', '#dc2626', '#7c3aed', '#db2777', '#0d9488', '#ea580c', '#4f46e5', '#65a30d'];
-    const COLOR_DEFECTO = '#1e3a8a';
+    const COLOR_DEFECTO = '#1f4fe0';
 
     // Ids 3 y 4: voto en blanco y viciado (se conservan para que los conteos antiguos sigan valiendo)
     const ESPECIALES = [
@@ -249,7 +252,7 @@
         return {
             tipo: TIPOS.config, version: 2, id: randomId('EL'),
             colegio: '', insignia: '', color: COLOR_DEFECTO,
-            titulo: '', fecha: '', periodo: '', web: '', asistenciaOnpe: false,
+            titulo: '', fecha: '', periodo: '', web: '', asistenciaOnpe: true,
             comite: { presidente: '', secretario: '', vocal: '' },
             seguridad: { sal: '', pin: '', clave: '' },
             listas: [0, 1].map(i => ({ ...nuevaLista([], i), id: i + 1 }))
@@ -300,7 +303,7 @@
             fecha: /^\d{4}-\d{2}-\d{2}$/.test(data.fecha) ? data.fecha : '',
             periodo: text(data.periodo, 40),
             web: safeLink(data.web),
-            asistenciaOnpe: data.asistenciaOnpe === true,
+            asistenciaOnpe: true, // con asistencia técnica de la ONPE: siempre (no es opcional)
             comite: { presidente: text(comite.presidente, 60), secretario: text(comite.secretario, 60), vocal: text(comite.vocal, 60) },
             seguridad: { sal: /^[0-9a-f]{32}$/.test(seg.sal) ? seg.sal : '', pin: hash(seg.pin), clave: hash(seg.clave) },
             listas
@@ -318,6 +321,50 @@
         if (!c.comite.presidente || !c.comite.secretario || !c.comite.vocal) return 'Faltan los nombres del comité electoral.';
         if (!c.seguridad.sal || !c.seguridad.pin || !c.seguridad.clave) return 'Faltan el PIN del comité o la clave de mesa.';
         return null;
+    }
+
+    // ---- Límite de intentos del PIN y de la clave de mesa ----
+    // Se guarda en el navegador: recargar la página (F5) no reinicia la espera.
+    const MAX_FALLOS = 5;
+    const ESPERA_MS = 30000;
+
+    function leerIntentos() {
+        try {
+            const data = JSON.parse(localStorage.getItem(KEYS.intentos));
+            return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    function guardarIntentos(data) {
+        try { localStorage.setItem(KEYS.intentos, JSON.stringify(data)); } catch (error) { /* sin espacio */ }
+    }
+
+    // Segundos que faltan para poder intentar de nuevo (0 si ya se puede)
+    function esperaRestante(tipo) {
+        const r = leerIntentos()[tipo];
+        const hasta = r && Number(r.hasta) || 0;
+        const resto = hasta - Date.now();
+        // Una espera mayor a la normal (p. ej., se atrasó el reloj de la PC) se ignora
+        return resto > 0 && resto <= ESPERA_MS ? Math.ceil(resto / 1000) : 0;
+    }
+
+    // Anota un intento fallido; devuelve true si con este se activó la espera
+    function registrarFallo(tipo) {
+        const data = leerIntentos();
+        const fallos = (Number(data[tipo] && data[tipo].fallos) || 0) + 1;
+        const bloquea = fallos >= MAX_FALLOS;
+        data[tipo] = bloquea ? { fallos: 0, hasta: Date.now() + ESPERA_MS } : { fallos, hasta: 0 };
+        guardarIntentos(data);
+        return bloquea;
+    }
+
+    function limpiarFallos(tipo) {
+        const data = leerIntentos();
+        if (!data[tipo]) return;
+        delete data[tipo];
+        guardarIntentos(data);
     }
 
     const hashSecreto = (valor, sal) => sha256(`${sal}|${valor}`);
@@ -551,6 +598,8 @@
         escribir(KEYS.historial, historial);
         const nueva = { ...mesaNueva(config, mesa.nombre), id: mesa.id };
         escribir(KEYS.mesa, nueva);
+        // Las actas agregadas eran de la votación anterior: si se quedaran, se sumarían a la nueva
+        escribir(KEYS.consolidado, []);
         return nueva;
     }
 
@@ -683,7 +732,7 @@
         const config = normalizarConfig({
             colegio: base.colegio, insignia: ruta(base.insignia), color: COLOR_DEFECTO,
             titulo: base.titulo, fecha: base.fecha, periodo: base.periodo, web,
-            asistenciaOnpe: false,
+            asistenciaOnpe: true,
             comite: { presidente: sistema.presidente, secretario: sistema.secretario, vocal: sistema.vocal },
             listas: base.listas.map(l => ({ ...l, logo: ruta(l.logo) }))
         });
@@ -708,6 +757,7 @@
     SE.store = {
         KEYS, TIPOS, MAX_LISTAS, PALETA, ESPECIALES,
         configVacia, nuevaLista, normalizarConfig, problemaConfig, hashSecreto, verificarPin, verificarClave,
+        esperaRestante, registrarFallo, limpiarFallos,
         opciones, logoDe, resumenOpciones, totalVotos, integridad,
         leer, guardarConfig, guardarBorrador, borrarBorrador, crearMesa, guardarMesa, cambiarMesa,
         emitirVoto, desbloquearUrna, abrirMesa, cerrarMesa, archivarMesa, repararMesa, leerHistorial,

@@ -9,7 +9,7 @@
 
     // ---- Tema con el color institucional ----
     function aplicarTema(color) {
-        const base = U.hexColor(color, '#1e3a8a');
+        const base = U.hexColor(color, '#1f4fe0');
         const brand = U.legibleOnWhiteText(base);
         const [r, g, b] = U.hexToRgb(brand);
         const root = document.documentElement.style;
@@ -19,9 +19,21 @@
         root.setProperty('--brand-ring', `rgba(${r}, ${g}, ${b}, .22)`);
     }
 
-    // ---- Vistas: solo una visible a la vez ----
+    // ---- Entrada suave (regla de oro): reinicia la animación aunque el elemento ya la tuviera ----
+    function entrar(el, clase = 'entrar') {
+        if (!el) return;
+        el.classList.remove(clase);
+        void el.offsetWidth; // fuerza a que la animación vuelva a empezar
+        el.classList.add(clase);
+        el.addEventListener('animationend', () => el.classList.remove(clase), { once: true });
+    }
+
+    // ---- Vistas: solo una visible a la vez; la nueva entra suavemente ----
     function mostrarVista(nombre) {
-        document.querySelectorAll('.vista').forEach(v => { v.hidden = v.id !== `vista-${nombre}`; });
+        const nueva = $(`vista-${nombre}`);
+        const cambio = nueva && nueva.hidden;
+        document.querySelectorAll('.vista').forEach(v => { v.hidden = v !== nueva; });
+        if (cambio) entrar(nueva, 'aparecer');
         window.scrollTo(0, 0);
     }
 
@@ -68,10 +80,10 @@
     function toast(mensaje, tipo = 'ok') {
         $('toast-texto').textContent = mensaje;
         $('toast-icono').className = {
-            ok: 'fas fa-circle-check text-green-400 text-xl',
-            warn: 'fas fa-circle-exclamation text-yellow-300 text-xl',
-            error: 'fas fa-circle-xmark text-red-400 text-xl'
-        }[tipo] || 'fas fa-circle-info text-sky-300 text-xl';
+            ok: 'fas fa-circle-check text-green-600 text-xl',
+            warn: 'fas fa-circle-exclamation text-amber-500 text-xl',
+            error: 'fas fa-circle-xmark text-red-600 text-xl'
+        }[tipo] || 'fas fa-circle-info text-sky-600 text-xl';
         $('toast').classList.add('is-open');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => $('toast').classList.remove('is-open'), 3600);
@@ -84,7 +96,7 @@
         if (resolverConfirmacion) resolverConfirmacion(false);
         $('cc-titulo').textContent = titulo;
         $('cc-texto').textContent = texto;
-        $('cc-icono').className = `flex-shrink-0 h-12 w-12 rounded-full grid place-items-center text-xl ${peligro ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`;
+        $('cc-icono').className = `flex-shrink-0 h-12 w-12 rounded-full grid place-items-center text-xl ${peligro ? 'bg-red-50 text-red-700' : 'bg-[color:var(--brand-soft)] text-brand'}`;
         $('cc-icono').innerHTML = `<i class="fas ${U.esc(icono)}"></i>`;
         $('cc-aceptar').textContent = boton;
         $('cc-aceptar').className = `btn ${peligro ? 'btn-danger' : 'btn-primary'}`;
@@ -132,5 +144,5 @@
         }
     }
 
-    SE.ui = { aplicarTema, mostrarVista, abrirCapa, cerrarCapa, capaAbierta, toast, confirmar, marcarError, leerJSON, iniciar };
+    SE.ui = { aplicarTema, mostrarVista, entrar, abrirCapa, cerrarCapa, capaAbierta, toast, confirmar, marcarError, leerJSON, iniciar };
 })();

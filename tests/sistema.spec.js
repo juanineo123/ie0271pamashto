@@ -96,6 +96,50 @@ test('Votar y recargar (F5) mantiene la urna bloqueada hasta la clave de mesa', 
     expect(mesa.registro).toHaveLength(1);
 });
 
+test('La espera por claves de mesa equivocadas resiste F5 y Enter vacío no cuenta como intento', async ({ page }) => {
+    await A.instalar(page);
+    await A.abrirMesa(page);
+    await A.votar(page, 0, null);
+    // Enter con el campo vacío: solo pide la clave
+    for (let i = 0; i < 6; i++) await page.click('#cb-form button[type=submit]');
+    await expect(page.locator('#cb-error')).toHaveText('Escribe la clave de mesa.');
+    for (let i = 0; i < 5; i++) {
+        await page.fill('#cb-clave', `mal${i}`);
+        await page.click('#cb-form button[type=submit]');
+    }
+    await expect(page.locator('#cb-error')).toContainText('espera 30 segundos');
+    await page.reload();
+    await page.fill('#cb-clave', A.CLAVE);
+    await page.click('#cb-form button[type=submit]');
+    await expect(page.locator('#cb-error')).toContainText('Espera');
+    await expect(page.locator('#capa-bloqueo')).toBeVisible();
+    // Un reloj atrasado (espera absurda) no deja la urna bloqueada para siempre
+    await page.evaluate(() => localStorage.setItem('se2_intentos', JSON.stringify({ clave: { fallos: 0, hasta: Date.now() + 86400000 } })));
+    await page.fill('#cb-clave', A.CLAVE);
+    await page.click('#cb-form button[type=submit]');
+    await expect(page.locator('#capa-bloqueo')).toBeHidden();
+});
+
+test('Al editar, la clave de mesa no puede quedar igual al PIN guardado', async ({ page }) => {
+    await A.instalar(page);
+    await page.click('#pa-editar');
+    for (let i = 0; i < 4; i++) await page.click('#as-siguiente');
+    await page.fill('#as-clave', A.PIN);
+    await page.fill('#as-clave2', A.PIN);
+    await page.click('#as-siguiente');
+    await expect(page.locator('#as-error')).toHaveText('La clave de mesa no puede ser igual al PIN del comité.');
+});
+
+test('Restablecer el sistema no deja datos de la elección anterior', async ({ page }) => {
+    await A.instalar(page);
+    await A.descargar(page, () => page.click('#pa-respaldo'));
+    await page.click('#pa-restablecer');
+    await page.fill('#cc-palabra', 'BORRAR');
+    await page.click('#cc-aceptar');
+    await expect(page.locator('#as-bienvenida')).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('se2_')))).toEqual([]);
+});
+
 test('El alumno no ve resultados ni entra al panel sin el PIN', async ({ page }) => {
     await A.instalar(page);
     await A.abrirMesa(page);
@@ -117,6 +161,15 @@ test('El alumno no ve resultados ni entra al panel sin el PIN', async ({ page })
     await page.click('#cp-form button[type=submit]');
     await expect(page.locator('#cp-error')).toContainText('Espera');
     await expect(page.locator('#vista-panel')).toBeHidden();
+    // Recargar (F5) no reinicia la espera
+    await page.reload();
+    await page.click('#ur-comite');
+    await page.fill('#cp-pin', A.PIN);
+    await page.click('#cp-form button[type=submit]');
+    await expect(page.locator('#cp-error')).toContainText('Espera');
+    await expect(page.locator('#vista-panel')).toBeHidden();
+    // Pasados los 30 segundos (se simula borrando la espera), el PIN correcto funciona
+    await page.evaluate(() => localStorage.removeItem('se2_intentos'));
     // Con la mesa abierta, ni el comité ve resultados parciales
     await page.reload();
     await A.entrarPanelDesdeUrna(page);
@@ -149,9 +202,9 @@ test('Funciona sin internet: estilos, íconos, fuente y PDF son locales', async 
     expect(fondo).not.toBe('rgba(0, 0, 0, 0)');
     const fuentes = await page.evaluate(async () => {
         await document.fonts.ready;
-        return { inter: document.fonts.check('16px Inter'), iconos: document.fonts.check('900 16px "Font Awesome 6 Free"') };
+        return { letra: document.fonts.check('16px "Plus Jakarta Sans"'), iconos: document.fonts.check('900 16px "Font Awesome 6 Free"') };
     });
-    expect(fuentes).toEqual({ inter: true, iconos: true });
+    expect(fuentes).toEqual({ letra: true, iconos: true });
     await A.abrirMesa(page);
     await A.votar(page, 0);
     await A.entrarPanelDesdeUrna(page);
@@ -192,13 +245,18 @@ test('Con 8 listas el acta de la mesa (con firmas) cabe en una hoja', async ({ p
     expect(A.paginasPdf(pdf.contenido)).toBe(1);
     const texto = pdf.contenido.toString('latin1');
     expect(texto).toContain('ANA MAR');           // firmas del comité
-    expect(texto).not.toContain('VALIDADO POR LA ONPE');
-    expect(texto).not.toContain('ASISTENCIA');      // sello ONPE desactivado por defecto
+    expect(texto).toContain('CON ASISTENCIA T');    // sello de la ONPE: siempre
 });
 
-test('El sello de la ONPE aparece solo si se marca la asistencia técnica', async ({ page }) => {
-    await A.instalar(page, { onpe: true });
+test('El sello de la ONPE aparece siempre: en la portada, la cédula, el panel y el acta', async ({ page }) => {
+    await page.goto(A.URL_SISTEMA);
+    await expect(page.locator('#vista-asistente .sello-onpe:visible').first()).toContainText('asistencia técnica');
+    await page.click('#as-nuevo');
+    await expect(page.locator('#as-onpe')).toHaveCount(0);   // ya no es una opción
+    await A.instalar(page);
+    await expect(page.locator('#vista-panel .sello-onpe:visible')).toHaveCount(1);
     await A.abrirMesa(page);
+    await expect(page.locator('#ur-panel-votar .sello-onpe')).toBeVisible();
     await A.votar(page, 0);
     await A.entrarPanelDesdeUrna(page);
     await A.cerrarMesa(page);
@@ -346,11 +404,24 @@ test('Nueva votación: archiva en el historial y deja el conteo en cero', async 
     await A.votar(page, 0);
     await A.entrarPanelDesdeUrna(page);
     await A.cerrarMesa(page);
+    // Un acta de otra mesa agregada en esta votación
+    await page.evaluate(() => {
+        const st = SE.store.leer();
+        const otra = SE.store.crearActa(st.config, { ...st.mesa, id: 'M-0000000000AA', nombre: 'Mesa 02' });
+        const repetida = SE.store.crearActa(st.config, { ...st.mesa, id: 'M-0000000000BB', nombre: 'mesa 01' });
+        SE.store.guardarConsolidado([otra, repetida]);
+        SE.panel.refrescar();
+    });
+    await expect(page.locator('#pa-consolidado')).toContainText('Mesa 02');
+    await expect(page.locator('#pa-consolidado')).toContainText('Hay mesas distintas con el mismo nombre');
+    await expect(page.locator('#pa-consolidado .chip', { hasText: 'nombre repetido' })).toHaveCount(2);
     await page.click('#vista-panel [data-accion="archivar"]');
     await page.fill('#cc-palabra', 'ARCHIVAR');
     await page.click('#cc-aceptar');
     await expect(page.locator('#pa-estado')).toContainText('Preparada');
     await expect(page.locator('#pa-votos')).toHaveText('0');
+    // Las actas de la votación anterior no se suman a la nueva
+    await expect(page.locator('#pa-consolidado')).toContainText('Aún no hay actas');
     await expect(page.locator('#pa-historial')).toContainText('1 voto');
     const pdf = await A.descargar(page, () => page.click('#pa-imprimir-historial'));
     expect(pdf.contenido.subarray(0, 4).toString()).toBe('%PDF');
@@ -415,4 +486,37 @@ test('El SHA-256 propio coincide con el estándar', async ({ page }) => {
         const propio = await page.evaluate(t => SE.util.sha256(t), texto);
         expect(propio).toBe(crypto.createHash('sha256').update(texto, 'utf8').digest('hex'));
     }
+});
+
+test('Publicado en la web: si se corta el internet, recargar la urna sigue funcionando', async ({ page, context }) => {
+    await page.goto(A.URL_SISTEMA);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await A.instalar(page);
+    await A.abrirMesa(page);
+    await A.votar(page, 0, null);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#capa-bloqueo')).toBeVisible();
+    await page.fill('#cb-clave', A.CLAVE);
+    await page.click('#cb-form button[type=submit]');
+    await A.votar(page, 1);
+    const fuentes = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('900 16px "Font Awesome 6 Free"'); });
+    expect(fuentes).toBe(true);
+    const mesa = await A.leerLocal(page, 'se2_mesa');
+    expect(mesa.registro).toHaveLength(2);
+    await context.setOffline(false);
+});
+
+test('Abierto desde la plataforma: el comité puede volver a ella; «Bloquear panel» pide el PIN otra vez', async ({ page }) => {
+    await page.goto('/index.html');                        // hace de «dashboard.html» de la plataforma
+    await page.evaluate(() => sessionStorage.setItem('se2_volver', '/dashboard.html'));
+    await A.instalar(page);
+    await expect(page.locator('#pa-volver')).toBeVisible();
+    await expect(page.locator('#pa-volver')).toHaveAttribute('href', '/dashboard.html');
+    await page.click('#pa-salir');
+    await expect(page.locator('#vista-acceso')).toBeVisible();
+    await expect(page.locator('#ac-volver')).toBeVisible();
+    await A.entrarPanel(page);
+    await A.abrirMesa(page);
+    await expect(page.locator('#vista-urna a[href$="dashboard.html"]')).toHaveCount(0);   // el alumno no tiene salida
 });

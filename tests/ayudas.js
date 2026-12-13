@@ -20,7 +20,7 @@ function vigilar(page) {
 async function instalar(page, opciones = {}) {
     const o = {
         colegio: 'I.E. N.° 123 San Martín', titulo: 'Elecciones del Municipio Escolar 2027', fecha: '2027-04-15', periodo: 'Gestión 2027',
-        listas: ['Unidos por el Cambio', 'Juventud en Acción'], mesa: 'Mesa 01', pin: PIN, clave: CLAVE, onpe: false, ...opciones
+        listas: ['Unidos por el Cambio', 'Juventud en Acción'], mesa: 'Mesa 01', pin: PIN, clave: CLAVE, ...opciones
     };
     await page.goto(o.url || URL_SISTEMA);
     await page.click('#as-nuevo');
@@ -29,7 +29,6 @@ async function instalar(page, opciones = {}) {
     await page.fill('#as-titulo', o.titulo);
     await page.fill('#as-fecha', o.fecha);
     await page.fill('#as-periodo', o.periodo);
-    if (o.onpe) await page.check('#as-onpe');
     await page.click('#as-siguiente');
     for (let i = 0; i < o.listas.length; i++) {
         if (i >= 2) await page.click('#as-agregar-lista');

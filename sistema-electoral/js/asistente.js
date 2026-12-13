@@ -11,7 +11,7 @@
     const $ = id => document.getElementById(id);
 
     const PASOS = ['Colegio', 'Elección', 'Listas', 'Comité', 'Seguridad', 'Esta PC', 'Resumen'];
-    const COLORES = ['#1e3a8a', '#991b1b', '#166534', '#6b21a8', '#0f766e', '#9a3412', '#334155', '#a16207'];
+    const COLORES = ['#1f4fe0', '#991b1b', '#166534', '#6b21a8', '#0f766e', '#9a3412', '#334155', '#a16207'];
     const INSIGNIA_GENERICA = 'img/escudo.svg';
 
     let modo = 'nuevo';
@@ -26,8 +26,9 @@
     // BIENVENIDA
     // ====================================================================
     function mostrarBienvenida(estado) {
-        SE.ui.aplicarTema('#1e3a8a');
+        SE.ui.aplicarTema('#1f4fe0');
         SE.ui.mostrarVista('asistente');
+        if ($('as-bienvenida').hidden) SE.ui.entrar($('as-bienvenida'), 'aparecer');
         $('as-bienvenida').hidden = false;
         $('as-pasos').hidden = true;
         $('as-cancelar').hidden = true;
@@ -107,6 +108,7 @@
         SE.ui.mostrarVista('asistente');
         SE.ui.aplicarTema(draft.color);
         $('as-bienvenida').hidden = true;
+        if ($('as-pasos').hidden) SE.ui.entrar($('as-pasos'), 'aparecer');
         $('as-pasos').hidden = false;
         $('as-cancelar').hidden = false;
         $('as-cancelar').innerHTML = modo === 'editar' ? '<i class="fas fa-xmark"></i>Cancelar' : '<i class="fas fa-arrow-left"></i>Volver al inicio';
@@ -125,7 +127,6 @@
         $('as-fecha').value = draft.fecha;
         $('as-periodo').value = draft.periodo;
         $('as-web').value = draft.web;
-        $('as-onpe').checked = draft.asistenciaOnpe;
         $('as-presidente').value = draft.comite.presidente;
         $('as-secretario').value = draft.comite.secretario;
         $('as-vocal').value = draft.comite.vocal;
@@ -143,7 +144,7 @@
         draft.fecha = $('as-fecha').value;
         draft.periodo = $('as-periodo').value;
         draft.web = $('as-web').value;
-        draft.asistenciaOnpe = $('as-onpe').checked;
+        draft.asistenciaOnpe = true; // la ONPE brinda asistencia técnica: siempre
         draft.comite = { presidente: $('as-presidente').value, secretario: $('as-secretario').value, vocal: $('as-vocal').value };
         mesaNombre = $('as-mesa').value;
         document.querySelectorAll('#as-listas .lista-card').forEach(card => {
@@ -168,7 +169,11 @@
     function mostrarPaso(n) {
         paso = n;
         pasoMax = Math.max(pasoMax, n);
-        document.querySelectorAll('.as-paso').forEach(el => { el.hidden = Number(el.dataset.paso) !== n; });
+        document.querySelectorAll('.as-paso').forEach(el => {
+            const visible = Number(el.dataset.paso) === n;
+            if (visible && el.hidden) SE.ui.entrar(el);
+            el.hidden = !visible;
+        });
         renderStepper();
         setError('');
         $('as-atras').hidden = n === 1;
@@ -232,6 +237,10 @@
                 if (clave !== clave2) return falla('Las dos claves de mesa no coinciden.', $('as-clave2'));
             }
             if (pin && clave && pin === clave) return falla('El PIN del comité y la clave de mesa deben ser distintos.', $('as-clave'));
+            // Si solo se cambia uno, se compara con el que ya está guardado (cifrado)
+            const seg = draft.seguridad || {};
+            if (seg.sal && clave && !pin && S.hashSecreto(clave, seg.sal) === seg.pin) return falla('La clave de mesa no puede ser igual al PIN del comité.', $('as-clave'));
+            if (seg.sal && pin && !clave && S.hashSecreto(pin, seg.sal) === seg.clave) return falla('El PIN del comité no puede ser igual a la clave de mesa.', $('as-pin'));
             if (/^(\d)\1+$/.test(pin) || ['1234', '12345', '123456', '0123', '4321'].includes(pin)) return falla('Ese PIN es muy fácil de adivinar. Elige otro.', $('as-pin'));
         }
         if (n === 6 && !t(mesaNombre)) return falla('Escribe el nombre de esta mesa.', $('as-mesa'));
@@ -370,12 +379,17 @@
                         <p class="text-sm font-bold leading-tight truncate">${U.esc(t(draft.titulo) || 'Título de la elección')}</p>
                     </div>
                 </div>
-                <div class="p-3 grid grid-cols-2 gap-2 bg-slate-50">
+                <div class="px-3 pt-3 flex items-center justify-between gap-2">
+                    <p class="text-sm font-extrabold">Cédula de sufragio</p>
+                    <img src="img/onpe.jpg" alt="ONPE" class="h-6">
+                </div>
+                <div class="p-3 grid grid-cols-2 gap-2">
                     ${ops.map(o => `
-                        <div class="rounded-lg border border-slate-200 bg-white p-2 text-center">
+                        <div class="rounded-lg border border-[color:var(--linea)] bg-white p-2 text-center">
                             <img src="${U.esc(S.logoDe(o))}" alt="" class="h-12 w-12 mx-auto rounded-md object-cover">
-                            <p class="mt-1 text-[11px] font-bold leading-tight break-words" style="color:${U.esc(o.color)}">${U.esc(o.nombre)}</p>
-                            <p class="text-[10px] text-slate-500">${U.esc(o.etiqueta)}</p>
+                            <p class="mt-1 text-[11px] font-extrabold leading-tight break-words" style="color:${U.esc(U.legibleOnWhiteText(o.color))}">${U.esc(o.nombre)}</p>
+                            <p class="text-[10px] text-[color:var(--tinta-3)]">${U.esc(o.etiqueta)}</p>
+                            <span class="mt-1.5 mx-auto block h-5 w-5 rounded-[3px] border-2 border-[color:var(--tinta)]"></span>
                         </div>`).join('')}
                 </div>`;
         });
@@ -395,7 +409,7 @@
             fila('Comité electoral', `${t(draft.comite.presidente)}<br>${t(draft.comite.secretario)}<br>${t(draft.comite.vocal)}`),
             fila('PIN del comité', nuevoPin ? 'Nuevo PIN' : (tieneSecretos() ? 'Se mantiene' : '—')),
             fila('Clave de mesa', nuevaClave ? 'Nueva clave' : (tieneSecretos() ? 'Se mantiene' : '—')),
-            fila('Asistencia de la ONPE', draft.asistenciaOnpe ? 'Sí (se muestra en el acta)' : 'No'),
+            fila('Asistencia de la ONPE', 'Con asistencia técnica de la ONPE (en la cédula y en todas las actas)'),
             fila('Esta PC', t(mesaNombre))
         ].join('');
     }

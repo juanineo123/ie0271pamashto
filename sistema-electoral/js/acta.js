@@ -39,6 +39,8 @@
     const pct = (part, whole) => (whole > 0 ? `${(part / whole * 100).toFixed(1)}%` : '0.0%');
     const tint = (rgb, amount) => rgb.map(c => Math.round(255 - (255 - c) * amount));
     const MEDAL = { 1: [202, 138, 4], 2: [120, 130, 145], 3: [176, 101, 52] };
+    // Color de los votos válidos: morado, para no confundirse con el verde del voto en blanco
+    const VALIDOS_RGB = [109, 40, 217];
 
     // Unifica las opciones (de la configuración o de un acta guardada)
     const unificar = ops => ops.map(o => ({
@@ -89,7 +91,7 @@
                 try { pdf.addImage(insignia.data, 'JPEG', 14 + (32 - w) / 2, 8 + (32 - h) / 2, w, h); } catch (error) { /* imagen no válida */ }
                 x = 52;
             }
-            const right = config.asistenciaOnpe && window.ONPE_LOGO && !continuation ? 146 : 194;
+            const right = window.ONPE_LOGO && !continuation ? 146 : 194;
             const maxW = right - x;
             const colegio = config.colegio.toUpperCase();
             setText([255, 255, 255], continuation ? 13 : 10, 'bold');
@@ -113,10 +115,10 @@
             pdf.setTextColor(30, 41, 59);
         }
 
-        // Solo si el comité indicó que la ONPE dio asistencia técnica a la elección
+        // Sello de la ONPE: va siempre en todas las actas (la elección tiene su asistencia técnica)
         function drawOnpeSeal() {
             const logo = window.ONPE_LOGO;
-            if (!logo || !config.asistenciaOnpe) return;
+            if (!logo) return;
             const cardX = 150, cardY = 6, cardW = 44, cardH = 36;
             pdf.setFillColor(255, 255, 255);
             pdf.roundedRect(cardX, cardY, cardW, cardH, 2.5, 2.5, 'F');
@@ -175,7 +177,7 @@
             pdf.text(`Página ${page} de ${pages}`, 194, 288, { align: 'right' });
             setText([148, 163, 184], 6.5);
             const codigo = meta.codigo ? `   ·   Código de verificación: ${meta.codigo.slice(0, 16).toUpperCase().match(/.{4}/g).join('-')}` : '';
-            pdf.text(`Generado el ${generado} con el Sistema Electoral Escolar${codigo}`, 105, 292.5, { align: 'center' });
+            pdf.text(`Generado el ${generado} con el Sistema de votaciones escolares${codigo}`, 105, 292.5, { align: 'center' });
         }
         pdf.save(meta.archivo);
         return pdf;
@@ -184,8 +186,9 @@
     // ====================================================================
     // RESULTADOS FINALES: ganador, resumen, orden de mérito y firmas en una sola hoja
     // ====================================================================
-    function drawFinalResults(ctx, votes, opsIn, titulos) {
-        const { pdf, config, brand, setText, addPage, ensureSpace, drawSectionTitle } = ctx;
+    // firmas: false → no dibuja las firmas aquí (el acta general las pone al final, después del detalle por mesa)
+    function drawFinalResults(ctx, votes, opsIn, titulos, { firmas = true } = {}) {
+        const { pdf, brand, setText, ensureSpace, drawSectionTitle } = ctx;
         const ops = unificar(opsIn);
         const count = o => Number(votes?.[o.id]) || 0;
         const lists = ops.filter(o => o.esLista).map(o => ({ ...o, votes: count(o) }))
@@ -205,7 +208,7 @@
         };
         const rowCount = Math.max(1, lists.length + others.length);
         const fixed = L => L.title + L.box + L.boxGap + L.stat + L.statGap + L.section + L.head +
-            (others.length ? L.sep : 0) + L.total + L.totalGap + L.note + L.sign;
+            (others.length ? L.sep : 0) + L.total + L.totalGap + L.note + (firmas ? L.sign : 0);
         let L = LAYOUTS.full;
         let rowH = (BOTTOM - ctx.y - fixed(L)) / rowCount;
         if (rowH < 13) {
@@ -298,7 +301,7 @@
         // ---- Resumen de votos ----
         const stats = [
             { label: 'VOTOS EMITIDOS', value: emitted, note: 'Total de la elección', rgb: brand },
-            { label: 'VOTOS VÁLIDOS', value: valid, note: `${pct(valid, emitted)} de emitidos`, rgb: [22, 101, 52] },
+            { label: 'VOTOS VÁLIDOS', value: valid, note: `${pct(valid, emitted)} de emitidos`, rgb: VALIDOS_RGB },
             ...others.map(o => ({ label: o.nombre.toUpperCase(), value: o.votes, note: `${pct(o.votes, emitted)} de emitidos`, rgb: partyRgb(o.color) }))
         ];
         const gap = 4;
@@ -415,8 +418,13 @@
         pdf.text('% válidos: sobre los votos obtenidos por las listas. % emitidos: sobre el total de votos, incluidos los votos en blanco y viciados.', 16, ctx.y + 2);
         ctx.y += L.note;
 
-        // ---- Firmas del comité electoral ----
-        if (ctx.y + L.sign > 281) addPage();
+        if (firmas) drawFirmas(ctx, L.sign);
+    }
+
+    // ---- Firmas del comité electoral (siempre al final del documento) ----
+    function drawFirmas(ctx, alto = 24) {
+        const { pdf, config, setText, addPage } = ctx;
+        if (ctx.y + alto > 281) addPage();
         const signers = [
             { name: config.comite.presidente, role: 'Presidente(a) · Comité Electoral' },
             { name: config.comite.secretario, role: 'Secretario(a) · Comité Electoral' },
@@ -427,7 +435,7 @@
         signers.forEach((signer, index) => {
             const cx = 45 + index * 60;
             const y = ctx.y;
-            pdf.line(cx - 25, y + L.sign - 9, cx + 25, y + L.sign - 9);
+            pdf.line(cx - 25, y + alto - 9, cx + 25, y + alto - 9);
             const name = (signer.name || '').toUpperCase();
             let size = 8.5;
             setText([30, 41, 59], size, 'bold');
@@ -435,12 +443,12 @@
                 size -= 0.25;
                 pdf.setFontSize(size);
             }
-            if (name) pdf.text(name, cx, y + L.sign - 4.5, { align: 'center' });
+            if (name) pdf.text(name, cx, y + alto - 4.5, { align: 'center' });
             setText([100, 116, 139], 7);
-            pdf.text(signer.role, cx, y + L.sign - 1, { align: 'center' });
+            pdf.text(signer.role, cx, y + alto - 1, { align: 'center' });
         });
         pdf.setLineWidth(0.2);
-        ctx.y += L.sign + 2;
+        ctx.y += alto + 2;
     }
 
     // Tarjeta compacta de una votación (historial)
@@ -528,26 +536,37 @@
             drawFinalResults(ctx, suma, ops, {
                 titulo: 'ACTA GENERAL DE RESULTADOS',
                 subtitulo: [config.periodo, `${validas.length} mesa(s)`, 'Orden de mérito por votos obtenidos'].filter(Boolean).join(' · ')
-            });
+            }, { firmas: false });
 
             addPage();
             drawSectionTitle('DETALLE POR MESA');
             const blanco = 3, viciado = 4;
-            const COLS = [
-                { t: 'MESA', x: 18 }, { t: 'APERTURA', x: 62 }, { t: 'CIERRE', x: 94 },
-                { t: 'EMITIDOS', x: 136, a: 'right' }, { t: 'VÁLIDOS', x: 154, a: 'right' },
-                { t: 'BLANCO', x: 170, a: 'right' }, { t: 'VICIADO', x: 191, a: 'right' }
+            // Cada tipo de voto con su color (los mismos de las tarjetas de la hoja 1)
+            const colorDe = id => U.hexToRgb(U.legibleOnWhiteText((ops.find(o => o.id === id) || {}).color || '#64748b'));
+            const NUM = [
+                { t: 'EMITIDOS', x: 140, rgb: brand, valor: v => v.emit },
+                { t: 'VÁLIDOS', x: 158, rgb: VALIDOS_RGB, valor: v => v.emit - v.blanco - v.viciado },
+                { t: 'BLANCO', x: 175, rgb: colorDe(blanco), valor: v => v.blanco },
+                { t: 'VICIADO', x: 192, rgb: colorDe(viciado), valor: v => v.viciado }
             ];
+            const cuenta = votos => ({ emit: SE.store.totalVotos(votos), blanco: votos[blanco] || 0, viciado: votos[viciado] || 0 });
+
+            // Encabezado: texto blanco y, debajo de cada columna de votos, una franja de su color
             pdf.setFillColor(...brand);
             pdf.rect(16, ctx.y, 178, 8, 'F');
             setText([255, 255, 255], 7.5, 'bold');
-            COLS.forEach(col => pdf.text(col.t, col.x, ctx.y + 5.4, col.a ? { align: col.a } : undefined));
-            ctx.y += 8;
+            [{ t: 'MESA', x: 18 }, { t: 'APERTURA', x: 62 }, { t: 'CIERRE', x: 93 }].forEach(col => pdf.text(col.t, col.x, ctx.y + 5.4));
+            NUM.forEach(col => {
+                pdf.text(col.t, col.x, ctx.y + 5.4, { align: 'right' });
+                pdf.setFillColor(...col.rgb);
+                pdf.rect(col.x - 15.5, ctx.y + 8, 16.5, 1.8, 'F');
+            });
+            ctx.y += 9.8;
+
             actas.forEach((item, index) => {
                 ensureSpace(11);
                 const a = item.acta;
-                const emit = SE.store.totalVotos(a.votos);
-                const otros = (a.votos[blanco] || 0) + (a.votos[viciado] || 0);
+                const v = cuenta(a.votos);
                 pdf.setFillColor(...(index % 2 ? [248, 250, 252] : [255, 255, 255]));
                 pdf.rect(16, ctx.y, 178, 11, 'F');
                 setText([15, 23, 42], 8.5, 'bold');
@@ -556,26 +575,36 @@
                 pdf.text(item.verificada ? 'VERIFICADA · SE SUMA' : 'NO VERIFICADA · NO SE SUMA', 18, ctx.y + 8.6);
                 setText([71, 85, 105], 7.5);
                 pdf.text(U.formatHora(a.apertura), 62, ctx.y + 6.5);
-                pdf.text(U.formatHora(a.cierre), 94, ctx.y + 6.5);
-                setText([15, 23, 42], 9, 'bold');
-                pdf.text(String(emit), 136, ctx.y + 6.5, { align: 'right' });
-                setText([71, 85, 105], 9);
-                pdf.text(String(emit - otros), 154, ctx.y + 6.5, { align: 'right' });
-                pdf.text(String(a.votos[blanco] || 0), 170, ctx.y + 6.5, { align: 'right' });
-                pdf.text(String(a.votos[viciado] || 0), 191, ctx.y + 6.5, { align: 'right' });
+                pdf.text(U.formatHora(a.cierre), 93, ctx.y + 6.5);
+                NUM.forEach(col => {
+                    setText(col.rgb, 10, 'bold');
+                    pdf.text(String(col.valor(v)), col.x, ctx.y + 6.8, { align: 'right' });
+                });
                 ctx.y += 11;
             });
+
+            // Total: cada cifra en una pastilla blanca con el color de su voto
             pdf.setFillColor(...brand);
-            pdf.rect(16, ctx.y, 178, 8, 'F');
+            pdf.rect(16, ctx.y, 178, 10, 'F');
             setText([255, 255, 255], 8, 'bold');
-            pdf.text('TOTAL SUMADO (MESAS VERIFICADAS)', 18, ctx.y + 5.4);
-            pdf.text(String(total), 136, ctx.y + 5.4, { align: 'right' });
-            ctx.y += 14;
+            pdf.text('TOTAL SUMADO (MESAS VERIFICADAS)', 18, ctx.y + 6.3);
+            const vt = cuenta(suma);
+            NUM.forEach(col => {
+                pdf.setFillColor(255, 255, 255);
+                pdf.roundedRect(col.x - 14, ctx.y + 1.8, 15.5, 6.4, 1.6, 1.6, 'F');
+                setText(col.rgb, 10, 'bold');
+                pdf.text(String(col.valor(vt)), col.x, ctx.y + 6.6, { align: 'right' });
+            });
+            ctx.y += 15;
             setText([100, 116, 139], 7.5, 'italic');
             const nota = pdf.splitTextToSize('Cada acta de mesa lleva un código de verificación calculado con la configuración de esta elección. ' +
                 'Una mesa «no verificada» tiene un acta alterada, incompleta o con un conteo que no coincide con su registro de votos: ' +
                 'no se suma y el comité debe revisarla con el acta impresa y firmada de esa mesa.', 178);
             pdf.text(nota, 16, ctx.y);
+            ctx.y += nota.length * 3.4 + 14;
+
+            // Las firmas cierran el acta general: van después del detalle por mesa
+            drawFirmas(ctx, 30);
         });
     }
 

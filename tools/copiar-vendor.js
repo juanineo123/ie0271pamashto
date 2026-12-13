@@ -24,6 +24,7 @@ for (const archivo of fs.readdirSync(path.join(fa, 'webfonts'))) {
     copiar(path.join(fa, 'webfonts', archivo), path.join(destino, 'fontawesome/webfonts', archivo));
 }
 
-const inter = path.join(nm, '@fontsource-variable/inter');
-copiar(path.join(inter, 'files/inter-latin-wght-normal.woff2'), path.join(destino, 'inter/inter-latin-wght-normal.woff2'));
-copiar(path.join(inter, 'LICENSE'), path.join(destino, 'inter/LICENSE'));
+
+const jakarta = path.join(nm, '@fontsource-variable/plus-jakarta-sans');
+copiar(path.join(jakarta, 'files/plus-jakarta-sans-latin-wght-normal.woff2'), path.join(destino, 'jakarta/plus-jakarta-sans-latin-wght-normal.woff2'));
+copiar(path.join(jakarta, 'LICENSE'), path.join(destino, 'jakarta/LICENSE'));

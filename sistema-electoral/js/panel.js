@@ -8,7 +8,7 @@
     const U = SE.util;
     const S = SE.store;
     const $ = id => document.getElementById(id);
-    const CLAVE_ULTIMO_RESPALDO = 'se2_ultimo_respaldo';
+    const CLAVE_ULTIMO_RESPALDO = S.KEYS.ultimoRespaldo;
 
     let estado = null;
     let config = null;
@@ -41,6 +41,7 @@
             a.hidden = !config.web;
             if (config.web) a.href = config.web;
         });
+        SE.app.enlaceVolver($('pa-volver'));
         renderAvisos();
         renderEstado();
         renderResultados();
@@ -94,8 +95,8 @@
     // ====================================================================
     const ESTADOS = {
         preparada: { texto: 'Preparada', color: '#64748b', desc: 'La mesa aún no se abre. Revisa la configuración y ábrela cuando empiece la votación.' },
-        abierta: { texto: 'Abierta', color: '#16a34a', desc: 'Los alumnos pueden votar. Los resultados se mantienen ocultos hasta cerrar la mesa.' },
-        cerrada: { texto: 'Cerrada', color: '#1d4ed8', desc: 'La votación terminó. Descarga el acta, expórtala para consolidar y guárdala impresa y firmada.' }
+        abierta: { texto: 'Abierta', color: '#16a34a', desc: 'Los alumnos pueden votar. Cuando ya no haya más votantes, pulsa «Cerrar mesa»: ahí aparecen los resultados y el acta para imprimir.' },
+        cerrada: { texto: 'Cerrada', color: '#1d4ed8', desc: 'La votación terminó y los resultados están abajo. Imprime el «Acta de la mesa» (PDF) para que la firme el comité: esa es el acta oficial. El archivo .json que se descargó es una copia de respaldo; solo se usa si votaron varias PCs.' }
     };
 
     function renderEstado() {
@@ -147,7 +148,7 @@
             return `<li>
                 <div class="flex items-baseline justify-between gap-3">
                     <p class="font-semibold text-slate-900 min-w-0 truncate">${puesto ? `<span class="text-slate-400 mr-1">${puesto}.</span>` : ''}${U.esc(o.nombre)}</p>
-                    <p class="text-sm whitespace-nowrap"><strong>${o.votos}</strong> <span class="text-slate-500">· ${p.toFixed(1)}%</span></p>
+                    <p class="text-sm whitespace-nowrap num"><strong>${U.votos(o.votos)}</strong><span class="ml-2 inline-block w-14 text-right text-[color:var(--tinta-3)]">${p.toFixed(1)}%</span></p>
                 </div>
                 <div class="barra mt-1.5"><span style="width:${p}%;background:${U.esc(o.color)}"></span></div></li>`;
         };
@@ -166,7 +167,6 @@
             fila('Fecha', U.esc(U.formatFecha(config.fecha) || 'Sin fecha') + (config.periodo ? ` · ${U.esc(config.periodo)}` : '')),
             fila('Listas', config.listas.map(l => `<span class="inline-flex items-center gap-1.5 mr-3"><span class="h-2.5 w-2.5 rounded-full" style="background:${U.esc(l.color)}"></span>${U.esc(l.nombre)}</span>`).join('')),
             fila('Comité', `${U.esc(config.comite.presidente)}<br>${U.esc(config.comite.secretario)}<br>${U.esc(config.comite.vocal)}`),
-            fila('Asistencia ONPE', config.asistenciaOnpe ? 'Sí' : 'No'),
             fila('Código de elección', `<span class="font-mono text-xs">${U.esc(config.id)}</span>`)
         ].join('');
     }
@@ -190,6 +190,10 @@
         const actas = actasConsolidadas();
         const validas = actas.filter(a => a.verificada);
         const total = validas.reduce((s, a) => s + a.acta.total, 0);
+        // Dos mesas distintas con el mismo nombre: puede ser una PC que se unió dos veces (votos contados doble)
+        const nombres = actas.map(a => a.acta.mesa.nombre.trim().toLowerCase());
+        const repetido = nombre => nombres.filter(n => n === nombre.trim().toLowerCase()).length > 1;
+        const hayRepetidos = actas.some(a => repetido(a.acta.mesa.nombre));
         $('pa-acta-general').disabled = validas.length === 0;
         if (!actas.length) {
             $('pa-consolidado').innerHTML = `<p class="text-sm text-slate-500 rounded-xl bg-slate-50 p-4">
@@ -199,11 +203,11 @@
         $('pa-consolidado').innerHTML = `
             <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead><tr class="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <thead><tr class="text-left text-xs font-bold text-[color:var(--tinta-3)] border-b border-[color:var(--linea)]">
                     <th class="py-2 pr-3">Mesa</th><th class="py-2 pr-3">Cierre</th><th class="py-2 pr-3 text-right">Votos</th><th class="py-2 pr-3">Verificación</th><th class="py-2"></th></tr></thead>
                 <tbody>${actas.map(a => `
                     <tr class="border-b border-slate-100">
-                        <td class="py-3 pr-3 font-semibold text-slate-900">${U.esc(a.acta.mesa.nombre)}${a.propia ? ' <span class="chip ml-1">esta PC</span>' : ''}</td>
+                        <td class="py-3 pr-3 font-semibold text-slate-900">${U.esc(a.acta.mesa.nombre)}${a.propia ? ' <span class="chip ml-1">esta PC</span>' : ''}${repetido(a.acta.mesa.nombre) ? ' <span class="chip ml-1" style="background:#fef3c7;color:#92400e">nombre repetido</span>' : ''}</td>
                         <td class="py-3 pr-3 text-slate-600">${U.esc(U.formatHora(a.acta.cierre))}</td>
                         <td class="py-3 pr-3 text-right font-bold">${a.acta.total}</td>
                         <td class="py-3 pr-3">${a.verificada
@@ -213,6 +217,7 @@
                     </tr>`).join('')}
                 </tbody>
             </table></div>
+            ${hayRepetidos ? `<div class="mt-3">${aviso('alerta', 'fa-clone', '<p class="font-bold">Hay mesas distintas con el mismo nombre.</p><p class="mt-1">Si son de la misma PC (por ejemplo, se unió dos veces a la elección), sus votos se contarían dos veces: quita el acta que sobra.</p>')}</div>` : ''}
             <p class="mt-3 text-sm text-slate-700"><strong>${validas.length}</strong> mesa${validas.length === 1 ? '' : 's'} verificada${validas.length === 1 ? '' : 's'} · <strong>${U.votos(total)}</strong> en total.</p>`;
     }
 
@@ -333,14 +338,14 @@
             } else if (nombre === 'cerrar') {
                 const ok = await SE.ui.confirmar({
                     titulo: 'Cerrar la mesa',
-                    texto: `Se terminará la votación en esta PC con ${S.totalVotos(mesa.votos)} votos. No se podrá volver a abrir. Se descargará el acta de la mesa como respaldo.`,
+                    texto: `Se terminará la votación en esta PC con ${S.totalVotos(mesa.votos)} votos y aparecerán los resultados. No se podrá volver a abrir. Se descargará una copia del conteo (archivo .json) como respaldo.`,
                     boton: 'Cerrar mesa', palabra: 'CERRAR', peligro: true, icono: 'fa-door-closed'
                 });
                 if (!ok) return;
                 const cerrada = S.cerrarMesa();
                 exportarActa(cerrada);
                 refrescar();
-                SE.ui.toast('Mesa cerrada. Se descargó el acta de la mesa (archivo .json).');
+                SE.ui.toast('Mesa cerrada. Los resultados están en este panel: pulsa «Acta de la mesa» para el PDF que firma el comité.');
             } else if (nombre === 'acta-pdf') {
                 await generarPdf(() => SE.acta.actaMesa(config, mesa));
             } else if (nombre === 'acta-json') {
@@ -349,7 +354,7 @@
             } else if (nombre === 'archivar') {
                 const ok = await SE.ui.confirmar({
                     titulo: 'Preparar una nueva votación',
-                    texto: 'La votación cerrada se guardará en el historial y el conteo volverá a cero. Antes, asegúrate de haber descargado el acta.',
+                    texto: 'La votación cerrada se guardará en el historial, el conteo volverá a cero y se quitarán las actas agregadas para consolidar. Antes, asegúrate de haber descargado el acta de la mesa y el acta general.',
                     boton: 'Archivar y preparar', palabra: 'ARCHIVAR', peligro: true, icono: 'fa-box-archive'
                 });
                 if (!ok) return;

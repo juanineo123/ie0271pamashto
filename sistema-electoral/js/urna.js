@@ -11,8 +11,6 @@
 
     let config = null;
     let seleccion = null;
-    let fallosClave = 0;
-    let esperaClaveHasta = 0;
 
     function mostrar(estado) {
         config = estado.config;
@@ -27,8 +25,11 @@
         renderOpciones();
         renderTarjetas();
         cambiarPestana('votar');
+        // La selección se reinició: el diálogo «¿Confirmas tu voto?» ya no tendría a qué votar
+        if (SE.ui.capaAbierta('capa-voto')) SE.ui.cerrarCapa('capa-voto');
 
         const cerrada = mesa.estado !== 'abierta' && !mesa.bloqueada;
+        if (cerrada && $('ur-cerrada').hidden) SE.ui.entrar($('ur-cerrada'), 'aparecer');
         $('ur-cerrada').hidden = !cerrada;
         if (cerrada) {
             $('ur-cerrada-titulo').textContent = mesa.estado === 'cerrada' ? 'La votación terminó' : 'La mesa aún no se abre';
@@ -41,18 +42,27 @@
     function renderOpciones() {
         seleccion = null;
         $('ur-confirmar').disabled = true;
-        $('ur-opciones').innerHTML = S.opciones(config).map(o => {
+        // Cada opción termina en el recuadro de la cédula; al elegirla se dibuja el aspa (dos trazos).
+        // Las listas van arriba; el voto en blanco y el viciado, aparte y más discretos, como en la cédula oficial.
+        const marca = '<span class="marca" aria-hidden="true"><svg viewBox="0 0 40 40"><path pathLength="1" d="M8 9 Q20 19 32 32"/><path pathLength="1" d="M32 8 Q19 21 9 32"/></svg></span>';
+        const boton = o => {
             const [r, g, b] = U.hexToRgb(o.color);
             return `
-            <button type="button" class="opcion-voto" role="radio" aria-checked="false" data-id="${o.id}"
-                    style="--opcion-color:${U.esc(o.color)};--opcion-ring:rgba(${r},${g},${b},.25)">
-                <span class="marca"><i class="fas fa-check"></i></span>
+            <button type="button" class="opcion-voto${o.esLista ? '' : ' opcion-otra'}" role="radio" aria-checked="false" data-id="${o.id}"
+                    style="--opcion-color:${U.esc(o.color)};--opcion-ring:rgba(${r},${g},${b},.22)">
                 <img src="${U.esc(S.logoDe(o))}" alt="">
-                <span class="mt-3 block text-base font-extrabold leading-tight break-words" style="color:${U.esc(o.color)}">${U.esc(o.nombre)}</span>
-                ${o.lema && o.lema !== o.nombre ? `<span class="mt-1 block text-xs text-slate-500 line-clamp-2">${U.esc(o.lema)}</span>` : ''}
-                <span class="mt-2 pt-2 w-full block border-t border-slate-100 text-sm font-bold uppercase tracking-wide text-slate-700">${U.esc(o.etiqueta)}</span>
+                <span class="textos">
+                    <span class="nombre" style="color:${U.esc(U.legibleOnWhiteText(o.color))}">${U.esc(o.nombre)}</span>
+                    ${o.lema && o.lema !== o.nombre ? `<span class="lema line-clamp-2">${U.esc(o.lema)}</span>` : ''}
+                    ${o.esLista ? `<span class="etiqueta">${U.esc(o.etiqueta)}</span>` : ''}
+                </span>
+                ${marca}
             </button>`;
-        }).join('');
+        };
+        const ops = S.opciones(config);
+        $('ur-opciones').innerHTML = `
+            <div class="cedula-listas escalonar">${ops.filter(o => o.esLista).map(boton).join('')}</div>
+            <div class="otros-votos mt-5 pt-5"><div class="cedula-otros escalonar">${ops.filter(o => !o.esLista).map(boton).join('')}</div></div>`;
     }
 
     function renderTarjetas() {
@@ -79,6 +89,8 @@
 
     function cambiarPestana(cual) {
         const votar = cual === 'votar';
+        const nuevo = $(votar ? 'ur-panel-votar' : 'ur-panel-candidatos');
+        if (nuevo.hidden) SE.ui.entrar(nuevo);
         $('ur-panel-votar').hidden = !votar;
         $('ur-panel-candidatos').hidden = votar;
         $('ur-tab-votar').classList.toggle('is-active', votar);
@@ -104,8 +116,8 @@
             <div class="rounded-xl border-2 p-4 flex items-center gap-4 text-left" style="border-color:${U.esc(opcion.color)}">
                 <img src="${U.esc(S.logoDe(opcion))}" alt="" class="h-16 w-16 rounded-lg object-cover flex-shrink-0">
                 <div class="min-w-0">
-                    <p class="text-lg font-extrabold break-words" style="color:${U.esc(opcion.color)}">${U.esc(opcion.nombre)}</p>
-                    <p class="text-sm font-bold text-slate-600">${U.esc(opcion.etiqueta)}</p>
+                    <p class="text-lg font-extrabold break-words" style="color:${U.esc(U.legibleOnWhiteText(opcion.color))}">${U.esc(opcion.nombre)}</p>
+                    <p class="text-sm font-bold text-[color:var(--tinta-2)]">${U.esc(opcion.etiqueta)}</p>
                 </div>
             </div>`;
         SE.ui.abrirCapa('capa-voto', 'cv-confirmar');
@@ -134,12 +146,18 @@
     }
 
     function desbloquear() {
-        const ahora = Date.now();
-        if (ahora < esperaClaveHasta) {
-            $('cb-error').textContent = `Demasiados intentos. Espera ${Math.ceil((esperaClaveHasta - ahora) / 1000)} segundos.`;
+        const espera = S.esperaRestante('clave');
+        if (espera) {
+            $('cb-error').textContent = `Demasiados intentos. Espera ${espera} segundos.`;
             return;
         }
         const clave = $('cb-clave').value;
+        // Pulsar Enter con el campo vacío no cuenta como intento (no bloquea al miembro de mesa)
+        if (!clave) {
+            $('cb-error').textContent = 'Escribe la clave de mesa.';
+            $('cb-clave').focus();
+            return;
+        }
         let ok = false;
         try {
             ok = S.desbloquearUrna(config, clave);
@@ -148,17 +166,12 @@
             return;
         }
         if (!ok) {
-            fallosClave++;
-            if (fallosClave >= 5) {
-                fallosClave = 0;
-                esperaClaveHasta = Date.now() + 30000;
-            }
-            $('cb-error').textContent = 'Clave incorrecta.';
+            $('cb-error').textContent = S.registrarFallo('clave') ? 'Clave incorrecta. Demasiados intentos: espera 30 segundos.' : 'Clave incorrecta.';
             $('cb-clave').value = '';
             $('cb-clave').focus();
             return;
         }
-        fallosClave = 0;
+        S.limpiarFallos('clave');
         SE.ui.cerrarCapa('capa-bloqueo');
         cambiarPestana('votar');
         window.scrollTo({ top: 0, behavior: 'smooth' });
