@@ -32,6 +32,7 @@
         $('as-bienvenida').hidden = false;
         $('as-pasos').hidden = true;
         $('as-cancelar').hidden = true;
+        SE.app.enlaceVolver($('as-volver'));
         $('as-modo').textContent = 'Instalación';
 
         const aviso = $('as-aviso');
@@ -111,6 +112,7 @@
         if ($('as-pasos').hidden) SE.ui.entrar($('as-pasos'), 'aparecer');
         $('as-pasos').hidden = false;
         $('as-cancelar').hidden = false;
+        $('as-volver').hidden = true;
         $('as-cancelar').innerHTML = modo === 'editar' ? '<i class="fas fa-xmark"></i>Cancelar' : '<i class="fas fa-arrow-left"></i>Volver al inicio';
         $('as-modo').textContent = { nuevo: 'Instalación · colegio nuevo', importado: 'Instalación · unir esta PC', migracion: 'Actualización desde la versión anterior', editar: 'Editar configuración' }[modo];
         ['as-pin', 'as-pin2', 'as-clave', 'as-clave2'].forEach(id => { $(id).value = ''; });

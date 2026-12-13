@@ -16,22 +16,28 @@
     let sesion = false;
     let temporizador = null;
 
-    // Si el sistema se abrió desde la plataforma (su dashboard.html, mismo sitio), el comité puede volver a ella.
-    // Se recuerda en la pestaña (sessionStorage) para que siga después de recargar. En la urna nunca se muestra.
-    const VOLVER = (() => {
-        try {
-            const ref = document.referrer ? new URL(document.referrer) : null;
-            if (ref && ref.origin === location.origin && /\/dashboard\.html$/.test(ref.pathname)) sessionStorage.setItem('se2_volver', ref.pathname);
-            const v = sessionStorage.getItem('se2_volver') || '';
-            return /^\/[\w\-./]*dashboard\.html$/.test(v) ? v : '';
-        } catch (error) {
-            return '';
-        }
+    // Como módulo de la plataforma El Profe Caicedo (window.SE_PLATAFORMA, lo pone tools/copiar-a-plataforma.js),
+    // el comité vuelve al panel igual que desde los demás módulos. En la urna nunca se muestra.
+    const VOLVER = window.SE_PLATAFORMA === true ? '../dashboard.html' : '';
+
+    // Si se llegó desde el panel, se vuelve ATRÁS en el historial: el navegador muestra el panel tal como quedó,
+    // al instante y sin recargarlo (sin su pantalla de carga). Si no, se abre el panel normalmente.
+    const DESDE_PANEL = (() => {
+        try { return new URL(document.referrer).origin === location.origin && /\/dashboard\.html$/.test(new URL(document.referrer).pathname); } catch (error) { return false; }
     })();
 
     function enlaceVolver(el) {
+        if (!el) return;
         el.hidden = !VOLVER;
-        if (VOLVER) el.href = VOLVER;
+        if (!VOLVER || el.dataset.volver) return;
+        el.href = VOLVER;
+        el.dataset.volver = '1';
+        el.addEventListener('click', e => {
+            if (DESDE_PANEL && history.length > 1) {
+                e.preventDefault();
+                history.back();
+            }
+        });
     }
 
     function ruta() {
@@ -147,6 +153,7 @@
 
     function iniciar() {
         SE.ui.iniciar();
+        enlaceVolver($('as-volver'));
         SE.asistente.iniciar();
         SE.urna.iniciar();
         SE.panel.iniciar();

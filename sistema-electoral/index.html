@@ -7,53 +7,37 @@
     <meta name="theme-color" content="#1f4fe0">
     <title>Sistema de votaciones escolares</title>
     <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
-    <!-- Pantalla de arranque: CSS en línea para pintarse al instante, antes que cualquier otro archivo -->
+    <!-- PLATAFORMA: aquí tools/copiar-a-plataforma.js inserta window.SE_PLATAFORMA = true en la copia de El Profe Caicedo -->
+    <script>
+        // Como módulo de la plataforma: la carga, el modo sin internet y la navegación son los de la plataforma
+        if (window.SE_PLATAFORMA === true) document.documentElement.classList.add('en-plataforma');
+    </script>
+    <!-- Pantalla de arranque (solo fuera de la plataforma: USB o sitio del colegio). CSS en línea: se pinta al instante -->
     <style>
         #arranque { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; padding: 24px; background: #0f172a; font-family: Montserrat, 'Segoe UI', system-ui, -apple-system, sans-serif;
+            text-align: center; padding: 24px; background: #0f172a; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             transition: opacity .32s cubic-bezier(.23, 1, .32, 1), visibility 0s linear .32s; }
         #arranque.saliendo { opacity: 0; visibility: hidden; pointer-events: none; }
-        #arranque .ar-disco { position: relative; width: min(46vw, 190px); aspect-ratio: 1; animation: ar-entrar .55s cubic-bezier(.34, 1.3, .64, 1) both; }
-        #arranque .ar-disco img, #arranque .ar-icono { width: 100%; height: 100%; display: block; border-radius: 50%; animation: ar-latir 2.6s ease-in-out .55s infinite; }
-        #arranque .ar-icono { display: none; background: #1f4fe0; color: #fff; place-items: center; }
+        .en-plataforma #arranque { display: none; }
+        #arranque .ar-disco { position: relative; width: min(40vw, 150px); aspect-ratio: 1; animation: ar-entrar .55s cubic-bezier(.34, 1.3, .64, 1) both; }
+        #arranque .ar-icono { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; background: #1f4fe0; color: #fff; animation: ar-latir 2.6s ease-in-out .55s infinite; }
         #arranque .ar-icono svg { width: 46%; height: 46%; }
         #arranque .ar-aro { position: absolute; inset: -6%; border-radius: 50%; border: 2px solid rgba(245, 158, 11, .55); animation: ar-onda 2.6s ease-out .8s infinite; }
         #arranque .ar-cargando { margin: 26px 0 0; color: #cbd5e1; font-size: 15px; font-weight: 600; letter-spacing: .3px; animation: ar-fade .5s ease .35s both; }
         #arranque .ar-cargando i { font-style: normal; animation: ar-punto 1.4s infinite; }
         #arranque .ar-cargando i:nth-child(2) { animation-delay: .2s; }
         #arranque .ar-cargando i:nth-child(3) { animation-delay: .4s; }
-        #arranque .ar-marca { margin: 8px 0 0; color: #f8fafc; font-size: 22px; font-weight: 800; letter-spacing: .2px; animation: ar-fade .5s ease .5s both; }
-        #arranque .ar-marca b { color: #f59e0b; font-weight: 800; }
-        #arranque .ar-sistema { display: none; }
-        /* Fuera de la plataforma (USB, sitio del colegio): sin el logo de El Profe Caicedo */
-        .fuera-plataforma #arranque .ar-disco img, .fuera-plataforma #arranque .ar-epc { display: none; }
-        .fuera-plataforma #arranque .ar-icono { display: grid; }
-        .fuera-plataforma #arranque .ar-sistema { display: inline; }
-        /* Llegando desde el panel de la plataforma: es la MISMA pantalla que ya se veía allá → sin animación de entrada */
-        .desde-panel #arranque .ar-disco, .desde-panel #arranque .ar-cargando, .desde-panel #arranque .ar-marca { animation: none; }
-        .desde-panel #arranque .ar-disco img { animation-delay: 0s; }
+        #arranque .ar-marca { margin: 8px 0 0; color: #f8fafc; font-size: 20px; font-weight: 800; letter-spacing: .2px; animation: ar-fade .5s ease .5s both; }
         @keyframes ar-entrar { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
         @keyframes ar-latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
         @keyframes ar-onda { 0% { transform: scale(.92); opacity: 0; } 35% { opacity: .7; } 100% { transform: scale(1.18); opacity: 0; } }
         @keyframes ar-punto { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
         @keyframes ar-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) {
-            #arranque .ar-disco, #arranque .ar-disco img, #arranque .ar-icono, #arranque .ar-aro, #arranque .ar-cargando, #arranque .ar-marca { animation: none !important; }
+            #arranque .ar-disco, #arranque .ar-icono, #arranque .ar-aro, #arranque .ar-cargando, #arranque .ar-marca { animation: none !important; }
             #arranque .ar-cargando i { opacity: 1; }
         }
     </style>
-    <script>
-        // ¿Se abrió dentro de la plataforma El Profe Caicedo? (su dominio, su vista previa o entrando desde su dashboard)
-        (function () {
-            var dentro = /(^|\.)elprofecaicedo\.com$|plataforma-escala/.test(location.hostname);
-            try {
-                dentro = dentro || /\/dashboard\.html$/.test(document.referrer) || !!sessionStorage.getItem('se2_volver');
-            } catch (e) { /* sin sessionStorage */ }
-            window.SE_EN_PLATAFORMA = dentro;
-            if (!dentro) document.documentElement.classList.add('fuera-plataforma');
-            if (/\/dashboard\.html$/.test(document.referrer)) document.documentElement.classList.add('desde-panel');
-        })();
-    </script>
     <!-- Todo es local: funciona sin internet (también desde una USB). Los íconos no frenan el arranque. -->
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="vendor/fontawesome/css/all.min.css"></noscript>
@@ -66,15 +50,14 @@
         <p class="p-6 text-center font-semibold">Este sistema necesita JavaScript activado.</p>
     </noscript>
 
-    <!-- Pantalla de arranque (como el resto de la plataforma); se desvanece cuando el sistema está listo -->
+    <!-- Pantalla de arranque (fuera de la plataforma); se desvanece cuando el sistema está listo -->
     <div id="arranque" role="status" aria-live="polite">
         <div class="ar-disco">
             <div class="ar-aro"></div>
-            <script>if (window.SE_EN_PLATAFORMA) document.currentScript.insertAdjacentHTML('afterend', '<img src="../img/logo-badge.jpg" alt="" onerror="document.documentElement.classList.add(\'fuera-plataforma\')">');</script>
             <span class="ar-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V5h10v6"/><path d="m10 7 4 3m0-3-4 3"/></svg></span>
         </div>
         <p class="ar-cargando">Cargando<i>.</i><i>.</i><i>.</i></p>
-        <p class="ar-marca"><span class="ar-epc">El Profe <b>Caicedo</b></span><span class="ar-sistema">Sistema de votaciones escolares</span></p>
+        <p class="ar-marca">Sistema de votaciones escolares</p>
     </div>
 
     <!-- =============================================================== -->
@@ -93,6 +76,7 @@
                 <div class="flex items-center gap-3">
                     <span class="sello-onpe sello-onpe-sm hidden sm:inline-flex"><img src="img/onpe.jpg" alt="ONPE"><span><strong>Con asistencia técnica</strong>de la ONPE</span></span>
                     <button id="as-cancelar" type="button" class="btn btn-ghost" hidden><i class="fas fa-xmark"></i>Cancelar</button>
+                    <a id="as-volver" class="btn btn-secondary btn-sm" hidden><i class="fas fa-arrow-left"></i><span class="hidden sm:inline">Volver a El Profe Caicedo</span><span class="sm:hidden">Volver</span></a>
                 </div>
             </div>
         </header>
@@ -634,8 +618,15 @@
         // Seguro: si algo fallara al arrancar, la pantalla de carga no se queda para siempre
         setTimeout(function () { var a = document.getElementById('arranque'); if (a) a.classList.add('saliendo'); }, 8000);
         // Funciona sin internet también publicado en la web: guarda el sistema en esta PC (no aplica al abrirlo desde una USB)
+        // En la plataforma lo hace el service worker de El Profe Caicedo: se retira el propio (versiones anteriores lo tenían)
         if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+            if (window.SE_PLATAFORMA === true) {
+                navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => {
+                    if (/\/sistema-electoral\/$/.test(new URL(r.scope).pathname)) r.unregister();
+                })).catch(() => {});
+            } else {
+                window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+            }
         }
     </script>
 </body>

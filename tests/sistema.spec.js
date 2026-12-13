@@ -9,8 +9,7 @@ test.afterEach(() => { expect(errores, 'errores de JavaScript o archivos que no 
 
 test('PC limpia: aparece la portada de instalación sin datos de ningún colegio', async ({ page }) => {
     await page.goto(A.URL_SISTEMA);
-    // Fuera de la plataforma, la pantalla de carga no pide el logo de El Profe Caicedo y se va sola
-    await expect(page.locator('html')).toHaveClass(/fuera-plataforma/);
+    // Fuera de la plataforma: pantalla de carga propia que se va sola
     await expect(page.locator('#arranque')).toHaveCount(0);
     await expect(page.locator('#as-bienvenida')).toBeVisible();
     const texto = await page.locator('body').innerText();
@@ -510,17 +509,16 @@ test('Publicado en la web: si se corta el internet, recargar la urna sigue funci
     await context.setOffline(false);
 });
 
-test('Abierto desde la plataforma: el comité puede volver a ella; «Bloquear panel» pide el PIN otra vez', async ({ page }) => {
-    // En la plataforma existe /img/logo-badge.jpg (logo de El Profe Caicedo); aquí se simula con otra imagen
-    await page.context().route('**/img/logo-badge.jpg', route => route.fulfill({ path: require('path').join(__dirname, '..', 'imagen', 'insignia.jpg'), contentType: 'image/jpeg' }));
-    await page.goto('/index.html');                        // hace de «dashboard.html» de la plataforma
-    await page.evaluate(() => sessionStorage.setItem('se2_volver', '/dashboard.html'));
+test('Como módulo de la plataforma: sin carga ni service worker propios, «Volver» al panel; «Bloquear panel» pide el PIN', async ({ page }) => {
+    // La copia de la plataforma lleva window.SE_PLATAFORMA = true (tools/copiar-a-plataforma.js)
+    await page.addInitScript(() => { window.SE_PLATAFORMA = true; });
     await page.goto(A.URL_SISTEMA);
-    await expect(page.locator('#arranque .ar-epc')).toBeVisible();                       // pantalla de carga con El Profe Caicedo
-    await expect(page.locator('#arranque')).toHaveCount(0);                              // y se va sola al estar listo
+    await expect(page.locator('html')).toHaveClass(/en-plataforma/);
+    await expect(page.locator('#arranque')).toBeHidden();
     await A.instalar(page);
+    expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))).toBe(0);
     await expect(page.locator('#pa-volver')).toBeVisible();
-    await expect(page.locator('#pa-volver')).toHaveAttribute('href', '/dashboard.html');
+    await expect(page.locator('#pa-volver')).toHaveAttribute('href', '../dashboard.html');
     await page.click('#pa-salir');
     await expect(page.locator('#vista-acceso')).toBeVisible();
     await expect(page.locator('#ac-volver')).toBeVisible();
