@@ -10,7 +10,7 @@
     <!-- Pantalla de arranque: CSS en línea para pintarse al instante, antes que cualquier otro archivo -->
     <style>
         #arranque { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; padding: 24px; background: #0f172a; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            text-align: center; padding: 24px; background: #0f172a; font-family: Montserrat, 'Segoe UI', system-ui, -apple-system, sans-serif;
             transition: opacity .32s cubic-bezier(.23, 1, .32, 1), visibility 0s linear .32s; }
         #arranque.saliendo { opacity: 0; visibility: hidden; pointer-events: none; }
         #arranque .ar-disco { position: relative; width: min(46vw, 190px); aspect-ratio: 1; animation: ar-entrar .55s cubic-bezier(.34, 1.3, .64, 1) both; }
@@ -29,6 +29,9 @@
         .fuera-plataforma #arranque .ar-disco img, .fuera-plataforma #arranque .ar-epc { display: none; }
         .fuera-plataforma #arranque .ar-icono { display: grid; }
         .fuera-plataforma #arranque .ar-sistema { display: inline; }
+        /* Llegando desde el panel de la plataforma: es la MISMA pantalla que ya se veía allá → sin animación de entrada */
+        .desde-panel #arranque .ar-disco, .desde-panel #arranque .ar-cargando, .desde-panel #arranque .ar-marca { animation: none; }
+        .desde-panel #arranque .ar-disco img { animation-delay: 0s; }
         @keyframes ar-entrar { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
         @keyframes ar-latir { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
         @keyframes ar-onda { 0% { transform: scale(.92); opacity: 0; } 35% { opacity: .7; } 100% { transform: scale(1.18); opacity: 0; } }
@@ -48,6 +51,7 @@
             } catch (e) { /* sin sessionStorage */ }
             window.SE_EN_PLATAFORMA = dentro;
             if (!dentro) document.documentElement.classList.add('fuera-plataforma');
+            if (/\/dashboard\.html$/.test(document.referrer)) document.documentElement.classList.add('desde-panel');
         })();
     </script>
     <!-- Todo es local: funciona sin internet (también desde una USB). Los íconos no frenan el arranque. -->

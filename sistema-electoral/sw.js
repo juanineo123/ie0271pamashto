@@ -2,7 +2,7 @@
 // Solo actúa cuando el sistema se abre desde la web (https o localhost); desde una USB no hace falta.
 // Estrategia: con internet trae siempre lo último; sin internet (o red muy lenta) usa la copia guardada.
 // ⚠️ Cambia VERSION cada vez que publiques cambios del sistema: así todas las PCs reciben lo nuevo.
-const VERSION = 'se-2026-12-13h';
+const VERSION = 'se-2026-12-13i';
 const CACHE = `sistema-electoral-${VERSION}`;
 
 const ARCHIVOS = [
